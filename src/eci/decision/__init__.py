@@ -18,11 +18,11 @@ from eci.decision.scoring import (
 )
 from eci.decision.types import ElectionData, GaussianParameters, ResponseResult
 from eci.decision.utilities import (
+    _compute_belief_preference_kl,
     _compute_candidate_utilities,
-    _get_belief_preference_gap,
-    _get_expected_free_energy,
-    _get_pref_candidate_cross_entropy,
-    _get_pref_candidate_gap,
+    _compute_expected_free_energy,
+    _compute_policy_preference_cross_entropy,
+    _compute_policy_preference_kl,
 )
 
 __all__ = [
@@ -38,10 +38,10 @@ __all__ = [
     "ResponseResult",
     # Utilities
     "_compute_candidate_utilities",
-    "_get_belief_preference_gap",
-    "_get_pref_candidate_gap",
-    "_get_pref_candidate_cross_entropy",
-    "_get_expected_free_energy",
+    "_compute_belief_preference_kl",
+    "_compute_policy_preference_kl",
+    "_compute_policy_preference_cross_entropy",
+    "_compute_expected_free_energy",
     # Sampling
     "_sample_choice",
     "_sample_from_utilities",

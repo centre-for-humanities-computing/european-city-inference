@@ -1,4 +1,4 @@
-from typing import Optional, Protocol, runtime_checkable
+from typing import Optional, Protocol, Tuple, runtime_checkable
 
 import jax.numpy as jnp
 from jax.scipy.stats import norm
@@ -8,12 +8,12 @@ from eci.decision.sampling import _sample_from_utilities
 from eci.decision.scoring import ScoringFn, score_normalized
 from eci.decision.types import ElectionData, ResponseResult
 from eci.decision.utilities import (
+    _compute_belief_preference_kl,
     _compute_candidate_utilities,
-    _get_belief_preference_gap,
-    _get_expected_free_energy,
-    _get_expected_future_belief_gap,
-    _get_pref_candidate_cross_entropy,
-    _get_pref_candidate_gap,
+    _compute_expected_free_energy,
+    _compute_expected_future_belief_kl,
+    _compute_policy_preference_cross_entropy,
+    _compute_policy_preference_kl,
 )
 
 
@@ -182,7 +182,7 @@ def response_function_pref(
     vote, softmax_probs, candidate_utilities, next_key
         See :class:`ResponseFunction` for the full shape contract.
     """
-    preference_candidate_gap = _get_pref_candidate_gap(
+    preference_candidate_gap = _compute_policy_preference_kl(
         data["candidates"]["mean"],
         data["candidates"]["precision"],
         data["preferences"]["mean"],
@@ -224,7 +224,7 @@ def response_function_cross_entropy(
     vote, softmax_probs, candidate_utilities, next_key
         See :class:`ResponseFunction` for the full shape contract.
     """
-    cross_entropy_gap = _get_pref_candidate_cross_entropy(
+    cross_entropy_gap = _compute_policy_preference_cross_entropy(
         data["candidates"]["mean"],
         data["candidates"]["precision"],
         data["preferences"]["mean"],
@@ -264,7 +264,7 @@ def response_function_precision(
     belief_precision_weight = jnp.sum(
         data["beliefs"]["precision"], axis=-1, keepdims=True
     )
-    preference_candidate_gap = _get_pref_candidate_gap(
+    preference_candidate_gap = _compute_policy_preference_kl(
         data["candidates"]["mean"],
         data["candidates"]["precision"],
         data["preferences"]["mean"],
@@ -309,14 +309,14 @@ def response_function_bayesian(
     vote, softmax_probs, candidate_utilities, next_key
         See :class:`ResponseFunction` for the full shape contract.
     """
-    current_gap = _get_belief_preference_gap(
+    current_gap = _compute_belief_preference_kl(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],
         data["preferences"]["precision"],
     )
 
-    future_gap = _get_expected_future_belief_gap(
+    future_gap = _compute_expected_future_belief_kl(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],
@@ -382,7 +382,7 @@ def response_function_efe(
         See :class:`ResponseFunction` for the full shape contract. Here
         ``candidate_utilities`` are the negative-EFE scores ``-gamma * G(c)``.
     """
-    free_energy = _get_expected_free_energy(
+    free_energy = _compute_expected_free_energy(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],

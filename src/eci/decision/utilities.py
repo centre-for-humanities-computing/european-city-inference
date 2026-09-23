@@ -6,128 +6,116 @@ from eci.decision.types import ElectionData
 from eci.utils import cross_entropy, kl_divergence
 
 
-def _fuse_belief_candidate(
+def _compute_expected_future_belief(
     beliefs_mean: jnp.ndarray,
     beliefs_precision: jnp.ndarray,
-    cand_mean: jnp.ndarray,
-    cand_precision: jnp.ndarray,
+    policy_mean: jnp.ndarray,
+    policy_precision: jnp.ndarray,
 ) -> tuple[jnp.ndarray, jnp.ndarray]:
-    """Precision-weighted Bayesian fusion of a belief with each candidate platform.
+    """Compute expected post-election beliefs for every voter–policy pair."""
+    # Insert axes to compare every voter with every policy.
+    beliefs_mean = beliefs_mean[:, None, :]
+    beliefs_precision = beliefs_precision[:, None, :]
+    policy_mean = policy_mean[None, :, :]
+    policy_precision = policy_precision[None, :, :]
 
-    Treats the current belief as a Gaussian prior and the candidate's platform as
-    a Gaussian observation, returning the conjugate posterior parameters: the
-    precisions add and the mean is their precision-weighted average.
-
-    Returns ``(future_mean, future_precision)``, each broadcast to shape
-    ``(n_agents, n_candidates, n_dims)``.
-    """
-    b_mean = beliefs_mean[:, None, :]
-    b_prec = beliefs_precision[:, None, :]
-    c_mean = cand_mean[None, :, :]
-    c_prec = cand_precision[None, :, :]
-
-    future_prec = b_prec + c_prec
-    future_mean = (b_mean * b_prec + c_mean * c_prec) / future_prec
-    return future_mean, future_prec
+    future_precision = beliefs_precision + policy_precision
+    future_mean = (
+        beliefs_mean * beliefs_precision + policy_mean * policy_precision
+    ) / future_precision
+    return future_mean, future_precision
 
 
-def _get_belief_preference_gap(
+def _compute_belief_preference_kl(
     beliefs_mean: ArrayLike,
     beliefs_precision: ArrayLike,
-    pref_mean: ArrayLike,
-    pref_precision: ArrayLike,
+    preference_mean: ArrayLike,
+    preference_precision: ArrayLike,
 ) -> jnp.ndarray:
-    """Compute KL(beliefs || preferences) summed across preference dims."""
+    """Compute KL(beliefs || preferences) summed across preference dimensions."""
     gap_per_dim = kl_divergence(
         beliefs_mean,
         beliefs_precision,
-        pref_mean,
-        pref_precision,
+        preference_mean,
+        preference_precision,
     )
     return jnp.sum(gap_per_dim, axis=-1)
 
 
-def _get_pref_candidate_gap(
-    cand_mean: jnp.ndarray,
-    cand_precision: jnp.ndarray,
-    pref_mean: jnp.ndarray,
-    pref_precision: jnp.ndarray,
+def _compute_policy_preference_kl(
+    policy_mean: jnp.ndarray,
+    policy_precision: jnp.ndarray,
+    preference_mean: jnp.ndarray,
+    preference_precision: jnp.ndarray,
 ) -> jnp.ndarray:
-    """Compute KL(candidate || preference) summed across dims → (n_agents, n_cand)."""
+    """Compute KL(policy || preference) summed across dimensions."""
     gap_per_dim = kl_divergence(
-        cand_mean[None, :, :],
-        cand_precision[None, :, :],
-        pref_mean[:, None, :],
-        pref_precision[:, None, :],
+        policy_mean[None, :, :],
+        policy_precision[None, :, :],
+        preference_mean[:, None, :],
+        preference_precision[:, None, :],
     )
     return jnp.sum(gap_per_dim, axis=-1)
 
 
-def _get_pref_candidate_cross_entropy(
-    cand_mean: jnp.ndarray,
-    cand_precision: jnp.ndarray,
-    pref_mean: jnp.ndarray,
-    pref_precision: jnp.ndarray,
+def _compute_policy_preference_cross_entropy(
+    policy_mean: jnp.ndarray,
+    policy_precision: jnp.ndarray,
+    preference_mean: jnp.ndarray,
+    preference_precision: jnp.ndarray,
 ) -> jnp.ndarray:
-    """Cross-entropy H(candidate || preference) summed across dims → (n_agents, n_cand).
+    """Compute H(policy, preference) summed across preference dimensions.
 
-    The cross-entropy counterpart of :func:`_get_pref_candidate_gap` (which uses
-    KL). Equals KL plus the candidate's entropy, so it also penalises diffuse
-    (low-precision) candidates.
+    The cross-entropy counterpart of :func:`_compute_policy_preference_kl` (which uses
+    KL). Equals KL plus the policy's entropy, so it also penalises diffuse
+    (low-precision) policies.
     """
     cross_entropy_per_dimension = cross_entropy(
-        cand_mean[None, :, :],
-        cand_precision[None, :, :],
-        pref_mean[:, None, :],
-        pref_precision[:, None, :],
+        policy_mean[None, :, :],
+        policy_precision[None, :, :],
+        preference_mean[:, None, :],
+        preference_precision[:, None, :],
     )
     return jnp.sum(cross_entropy_per_dimension, axis=-1)
 
 
-def _get_expected_future_belief_gap(
+def _compute_expected_future_belief_kl(
     beliefs_mean: jnp.ndarray,
     beliefs_precision: jnp.ndarray,
-    pref_mean: jnp.ndarray,
-    pref_precision: jnp.ndarray,
-    cand_mean: jnp.ndarray,
-    cand_precision: jnp.ndarray,
+    preference_mean: jnp.ndarray,
+    preference_precision: jnp.ndarray,
+    policy_mean: jnp.ndarray,
+    policy_precision: jnp.ndarray,
 ) -> jnp.ndarray:
     """Compute KL(Future_Belief || Preferences) using precision-weighted combination."""
-    # broadcasting: (n_agents, n_candidates, n_dims)
-    future_mean, future_prec = _fuse_belief_candidate(
-        beliefs_mean, beliefs_precision, cand_mean, cand_precision
+    future_mean, future_precision = _compute_expected_future_belief(
+        beliefs_mean,
+        beliefs_precision,
+        policy_mean,
+        policy_precision,
     )
-    p_mean = pref_mean[:, None, :]
-    p_prec = pref_precision[:, None, :]
 
-    future_precision = belief_precisions_by_candidate + candidate_precisions_by_agent
-    future_mean = (
-        belief_means_by_candidate * belief_precisions_by_candidate
-        + candidate_means_by_agent * candidate_precisions_by_agent
-    ) / future_precision
-
-    gap_per_dim = kl_divergence(
+    kl_per_dimension = kl_divergence(
         future_mean,
         future_precision,
-        preference_means_by_candidate,
-        preference_precisions_by_candidate,
+        preference_mean[:, None, :],
+        preference_precision[:, None, :],
     )
+    return jnp.sum(kl_per_dimension, axis=-1)
 
-    return jnp.sum(gap_per_dim, axis=-1)
 
-
-def _get_expected_free_energy(
+def _compute_expected_free_energy(
     beliefs_mean: jnp.ndarray,
     beliefs_precision: jnp.ndarray,
-    pref_mean: jnp.ndarray,
-    pref_precision: jnp.ndarray,
-    cand_mean: jnp.ndarray,
-    cand_precision: jnp.ndarray,
+    preference_mean: jnp.ndarray,
+    preference_precision: jnp.ndarray,
+    policy_mean: jnp.ndarray,
+    policy_precision: jnp.ndarray,
 ) -> jnp.ndarray:
-    r"""Compute Expected Free Energy of the post-election belief, per candidate.
+    r"""Compute Expected Free Energy of the post-election belief, per policy.
 
-    For every candidate the belief is fused with the candidate's platform
-    (:func:`_fuse_belief_candidate`) to obtain the *expected future belief*
+    For every policy the current belief is combined with that policy
+    (:func:`_compute_expected_future_belief`) to obtain the *expected future belief*
     :math:`q^c_\text{future}`. The Expected Free Energy of voting for that
     candidate is the cross-entropy of this future world relative to the
     preference, which decomposes into a *risk* and an *ambiguity* term:
@@ -148,67 +136,79 @@ def _get_expected_free_energy(
 
     Parameters
     ----------
-    beliefs_mean, beliefs_precision, pref_mean, pref_precision,
-    cand_mean, cand_precision
+    beliefs_mean, beliefs_precision, preference_mean, preference_precision,
+    policy_mean, policy_precision
         Per-agent ``(n_agents, n_dims)`` belief/preference arrays and
-        ``(n_candidates, n_dims)`` candidate arrays.
+        ``(n_policies, n_dims)`` policy arrays.
 
     Returns
     -------
-    ArrayLike, shape ``(n_agents, n_candidates)``
+    ArrayLike, shape ``(n_agents, n_policies)``
         Expected Free Energy ``G(c)`` summed across preference dimensions.
 
     """
-    future_mean, future_prec = _fuse_belief_candidate(
-        beliefs_mean, beliefs_precision, cand_mean, cand_precision
+    future_mean, future_precision = _compute_expected_future_belief(
+        beliefs_mean, beliefs_precision, policy_mean, policy_precision
     )
-    p_mean = pref_mean[:, None, :]
-    p_prec = pref_precision[:, None, :]
+    preference_mean = preference_mean[:, None, :]
+    preference_precision = preference_precision[:, None, :]
 
+    cross_entropy_per_dimension = cross_entropy(
+        future_mean,
+        future_precision,
+        preference_mean,
+        preference_precision,
+    )
     # risk + ambiguity = cross-entropy of the expected future world vs. preference
-    return jnp.sum(cross_entropy(future_mean, future_prec, p_mean, p_prec), axis=-1)
+    return jnp.sum(cross_entropy_per_dimension, axis=-1)
 
 
 def _compute_candidate_utilities(
     data: ElectionData,
     scoring_fn: ScoringFn = score_normalized,
 ) -> tuple[ArrayLike, ArrayLike, ArrayLike]:
-    """Evaluate per-agent utility score for each candidate.
+    """Compute candidate utilities from belief and policy distances to preferences.
 
     Parameters
     ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    scoring_fn
-        Strategy from :mod:`eci.decision.scoring` that turns the two KL
-        gaps into per-agent, per-candidate utilities.
+    data : ElectionData
+        Belief and preference arrays have shape (n_voters, n_preferences).
+        Candidate policy arrays have shape (n_candidates, n_preferences).
+        Each distribution contains ``mean`` and ``precision`` arrays.
+    scoring_fn : ScoringFn
+        Convert belief–preference KL and policy–preference KL into
+        a utility for every voter–candidate pair.
 
     Returns
     -------
-    preference_score_per_agent : ArrayLike, shape (n_agents, n_candidates)
-    preference_candidate_gap   : ArrayLike, shape (n_agents, n_candidates)
-    belief_preference_gap      : ArrayLike, shape (n_agents,)
+    candidate_utilities : ArrayLike, shape (n_voters, n_candidates)
+        Utility of each candidate for each voter. Higher values indicate
+        more desirable candidates.
+    policy_preference_kl : ArrayLike, shape (n_voters, n_candidates)
+        KL(policy || preference), summed across preference dimensions.
+    belief_preference_kl : ArrayLike, shape (n_voters,)
+        KL(belief || preference), summed across preference dimensions.
     """
-    belief_preference_gap = _get_belief_preference_gap(
+    belief_preference_kl = _compute_belief_preference_kl(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],
         data["preferences"]["precision"],
     )
-    preference_candidate_gap = _get_pref_candidate_gap(
+    policy_preference_kl = _compute_policy_preference_kl(
         data["candidates"]["mean"],
         data["candidates"]["precision"],
         data["preferences"]["mean"],
         data["preferences"]["precision"],
     )
 
-    preference_score_per_agent = scoring_fn(
-        belief_preference_gap,
-        preference_candidate_gap,
+    candidate_utilities = scoring_fn(
+        belief_preference_kl,
+        policy_preference_kl,
     )
+
     return (
-        preference_score_per_agent,
-        preference_candidate_gap,
-        belief_preference_gap,
+        candidate_utilities,
+        policy_preference_kl,
+        belief_preference_kl,
     )
