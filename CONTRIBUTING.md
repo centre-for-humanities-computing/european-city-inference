@@ -27,6 +27,18 @@ make install
 - install all runtime + dev dependencies,
 - install the package in editable mode.
 
+Dependencies are declared once in `pyproject.toml`: runtime dependencies under
+`project.dependencies`, development tools in the `dev` group, and documentation
+tools in the `docs` group (included by `dev`). After editing dependencies, run
+`uv lock` and commit both `pyproject.toml` and `uv.lock`. Installation and CI use
+`--locked` to detect an outdated lockfile.
+
+The simulation and benchmark scripts save their default outputs in the
+repository's `results/` and `figures/` directories, regardless of the working
+directory. Use `--out-dir` / `--fig-dir` for simulations or `--output` for
+benchmarks to select another location; explicit relative paths are relative to
+the working directory.
+
 ### 2. Install the pre-commit hooks
 
 ```bash
@@ -135,9 +147,7 @@ rules). Every public function should document:
 
 3. **Add or update tests** for any behavioural change.
 
-4. **Update `CHANGELOG.md`** under the `## Unreleased` section.
-
-5. **Run locally before pushing**:
+4. **Run locally before pushing**:
 
    ```bash
    make lint
@@ -145,10 +155,10 @@ rules). Every public function should document:
    uv run mypy src/
    ```
 
-6. **Open the PR** — fill in the template completely. A reviewer will get
+5. **Open the PR** — fill in the template completely. A reviewer will get
    back to you within a few days.
 
-7. **Address review** — push fixups, don't force-push during review unless
+6. **Address review** — push fixups, don't force-push during review unless
    asked. Once approved, the maintainer will squash-merge.
 
 ---

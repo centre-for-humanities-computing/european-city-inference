@@ -3,6 +3,7 @@ import json
 import os
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable, Mapping
 
 import jax
@@ -58,14 +59,14 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out-dir",
         type=str,
-        default="../results",
-        help="Directory to save the CSV and JSON.",
+        default=str(Path(__file__).resolve().parents[1] / "results"),
+        help="Directory for CSV and JSON (default: results/ in the repository).",
     )
     parser.add_argument(
         "--fig-dir",
         type=str,
-        default="../figures",
-        help="Directory to save the generated figures.",
+        default=str(Path(__file__).resolve().parents[1] / "figures"),
+        help="Directory for generated figures (default: figures/ in the repository).",
     )
     return parser.parse_args()
 

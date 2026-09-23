@@ -2,10 +2,7 @@
 install:
 	@echo "--- 🚀 Installing project ---"
 	curl -LsSf https://astral.sh/uv/install.sh | sh
-	uv venv
-	bash -c "source .venv/bin/activate"
-	uv sync
-	uv pip install -e .
+	uv sync --locked --dev
 
 jupyterlab:
 	uv run ipython kernel install --user --env VIRTUAL_ENV $(pwd)/.venv --name=european_cities

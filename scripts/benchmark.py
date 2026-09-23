@@ -2,6 +2,7 @@ import argparse
 import os
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Mapping
 
 import jax
@@ -76,8 +77,10 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=str,
-        default="../results/benchmark_results.csv",
-        help="Where to save the benchmark CSV.",
+        default=str(
+            Path(__file__).resolve().parents[1] / "results/benchmark_results.csv"
+        ),
+        help="Where to save the benchmark CSV (default: results/ in the repository).",
     )
     return parser.parse_args()
 

@@ -6,14 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-purple?style=flat-square)](LICENSE)
 [![Code Style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg?style=flat-square)](https://github.com/astral-sh/ruff)
 
-**Agent-based political election simulator using Hierarchical Gaussian Filter (HGF) and JAX.**
-
-ECI models voters as **predictive-coding agents** — each one
-runs a Hierarchical Gaussian Filter over a stream of noisy world
-observations, then casts a vote whose decisiveness is shaped by their
-posterior precision. The package compares how different voting rules
-(plurality, quadratic voting, …) aggregate those precision-weighted
-ballots into a collective outcome.
+**European City Inference: A Modular Bayesian Agent-Based Framework for Studying Voting under Uncertainty.**
 
 ---
 
@@ -25,15 +18,6 @@ ECI uses [`uv`](https://docs.astral.sh/uv/) for environment management.
 git clone https://github.com/centre-for-humanities-computing/european-city-inference.git
 cd european-city-inference
 make install
-```
-
-That command installs `uv` (if missing), creates a `.venv/`, and
-installs ECI in editable mode with all dev dependencies.
-
-For Jupyter:
-
-```bash
-make jupyterlab
 ```
 
 ---
@@ -112,8 +96,7 @@ Full docs, tutorials and API reference:
 ## Contributing
 
 We welcome bug reports, feature requests and pull requests.
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the development workflow
-and [`CHANGELOG.md`](CHANGELOG.md) for what's new.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the development workflow.
 
 ---
 
@@ -134,7 +117,7 @@ If you use ECI in academic work, please cite:
 ```
 
 A Zenodo DOI will replace the `note` field as soon as the first tagged
-release is archived — see [`CHANGELOG.md`](CHANGELOG.md).
+release is archived.
 
 ---
 

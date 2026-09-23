@@ -10,7 +10,7 @@ assignees: ''
 <!-- One or two sentences. What went wrong? -->
 
 
-## Minimal reproducer
+## Show an example
 <!-- The smallest piece of code that triggers the bug. -->
 
 ```python

@@ -23,7 +23,6 @@ Lines like this one are HTML comments and won't appear in the rendered PR.
 report them here. -->
 - [ ] New tests added for new behaviour (or N/A explained below)
 - [ ] PR title is descriptive and follows the project's tone
-- [ ] `CHANGELOG.md` updated under `## Unreleased`
 - [ ] Public API additions documented (NumPy-style docstrings)
 - [ ] No unrelated changes bundled in this PR
 

@@ -7,6 +7,8 @@ name = "eci"
 version = "0.1.0"
 description = "Agent-based simulation of voting systems."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [
     { name = "Sylvain Estebe", email = "sylvainestebe@cas.au.dk" },
@@ -25,25 +27,6 @@ dependencies = [
     "pingouin>=0.5.5",
     "importlib>=1.0.4",
     "tqdm>=4.67.3",
-    "pymdown-extensions>=10.17.2",
-    "mkdocs-material>=9.7.1",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.4.2",
-    "pytest-cov",
-    "pytest-mock>=3.15.1",
-    "ruff",
-    "pre-commit>=4.3.0",
-    "ipykernel>=6.29.5",
-    "ipython>=9.6.0",
-    "jupyter>=1.1.1",
-    "marimo>=0.18.2",
-    "watermark",
-    "mkdocs-material",
-    "mkdocstrings[python]",
-    "mkdocs-jupyter",
 ]
 
 [tool.ruff]
@@ -75,14 +58,26 @@ addopts = "--cov=eci --cov-report=term --cov-report=html"
 
 [dependency-groups]
 dev = [
+    { include-group = "docs" },
     "coverage>=7.10.7",
+    "ipykernel>=6.29.5",
+    "ipython>=9.6.0",
+    "ipywidgets>=8.1.0",
+    "jupyter>=1.1.1",
+    "marimo>=0.18.2",
+    "mypy>=1.18.2",
+    "pre-commit>=4.3.0",
+    "pytest>=8.4.2",
+    "pytest-cov",
+    "pytest-mock>=3.15.1",
+    "ruff",
+    "watermark",
+]
+docs = [
     "mkdocs-git-revision-date-localized-plugin>=1.5.1",
     "mkdocs-jupyter>=0.25.1",
     "mkdocs-material>=9.7.1",
     "mkdocs-minify-plugin>=0.8.0",
     "mkdocstrings[python]>=1.0.2",
-    "mypy>=1.18.2",
-    "pytest>=8.4.2",
-    "ipywidgets>=8.1.0",
-    "pre-commit>=4.3.0",
+    "pymdown-extensions>=10.17.2",
 ]
