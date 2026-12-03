@@ -8,26 +8,27 @@ hide:
 
 <div class="grid cards" markdown>
 
--   :material-vote:{ .lg .middle } **Elections**
+-   :material-vote:{ .lg .middle } **Voting**
 
     ---
-    Elections: Simulate elections with different voting system, decision making models and inference models.
+    Simulate elections with different voting systems, decision-making models and inference models.
 
     [:octicons-arrow-right-24: Start with the tutorials](tutorials/tutorial_1_decision_making.md)
 
--   :material-forum-outline:{ .lg .middle } **Communication Games**
+-   :material-lightbulb-group-outline:{ .lg .middle } **Brainstorming**
+
+    ---
+    How groups of humans and LLMs generate and refine ideas together.
+
+    *Planned*
+
+-   :material-forum-outline:{ .lg .middle } **Referential Games**
 
     ---
     Agents that exchange signals and develop shared conventions.
 
     *Planned*
 
--   :material-forum-outline:{ .lg .middle } **Cultural Evolution**
-
-    ---
-    Agents that exchange signals and develop shared conventions.
-
-    *Planned*
 </div>
 
 ## Install
@@ -40,7 +41,7 @@ cd european-city-inference
 make install
 ```
 
-## Explore ECI
+## Explore the voting module
 
 <div class="grid cards" markdown>
 

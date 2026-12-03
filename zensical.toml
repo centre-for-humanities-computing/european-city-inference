@@ -23,7 +23,7 @@ exclude_docs = """
 # further modules can sit beside it.
 nav = [
   { "Home" = "index.md" },
-  { "ECI · Elections" = [
+  { "Voting" = [
     { "Tutorials" = [
       { "Decision Making" = "tutorials/tutorial_1_decision_making.md" },
       { "Voting Systems" = "tutorials/tutorial_2_voting_system.md" },
