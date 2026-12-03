@@ -32,7 +32,7 @@ nav = [
 ]
 
 [project.theme]
-variant = "classic"
+variant = "modern"
 custom_dir = "overrides"
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"

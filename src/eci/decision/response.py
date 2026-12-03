@@ -338,7 +338,7 @@ def response_function_efe(
     *args,
     gamma: float = 1.0,
     **kwargs,
-) -> Tuple[ArrayLike, ArrayLike, ArrayLike, ArrayLike]:
+) -> tuple[ArrayLike, ArrayLike, ArrayLike, ArrayLike]:
     r"""Sample one vote per agent by minimising **Expected Free Energy**.
 
     This is the active-inference / Bayesian-decision-theory response function.
