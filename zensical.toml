@@ -1,10 +1,10 @@
 [project]
-site_name = "European City Inference"
+site_name = "PySocialSim"
 site_url = "https://centre-for-humanities-computing.github.io/european-city-inference/"
 repo_url = "https://github.com/centre-for-humanities-computing/european-city-inference"
 repo_name = "centre-for-humanities-computing/european-city-inference"
 edit_uri = "edit/main/docs/"
-site_description = "Agent-based political election simulator with hierarchical Bayesian voters"
+site_description = "A Python framework for simulating societies and studying how collective behavior emerges from interactions between agents"
 site_author = "Sylvain Estebe"
 
 extra_css = ["stylesheets/extra.css"]
@@ -19,16 +19,20 @@ exclude_docs = """
 *.ipynb
 """
 
+# ECI is the first module: its pages are grouped under one tab so that
+# further modules can sit beside it.
 nav = [
   { "Home" = "index.md" },
-  { "Glossary" = "glossary.md" },
-  { "Tutorials" = [
-    { "Decision Making" = "tutorials/tutorial_1_decision_making.md" },
-    { "Voting Systems" = "tutorials/tutorial_2_voting_system.md" },
-    { "Environment" = "tutorials/tutorial_3_environment.md" },
+  { "ECI · Elections" = [
+    { "Tutorials" = [
+      { "Decision Making" = "tutorials/tutorial_1_decision_making.md" },
+      { "Voting Systems" = "tutorials/tutorial_2_voting_system.md" },
+      { "Environment" = "tutorials/tutorial_3_environment.md" },
+    ] },
+    { "Algorithms" = "algorithms.md" },
+    { "API Reference" = "api.md" },
+    { "Glossary" = "glossary.md" },
   ] },
-  { "API Reference" = "api.md" },
-  { "Algorithms" = "algorithms.md" },
 ]
 
 [project.theme]
