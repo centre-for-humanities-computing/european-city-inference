@@ -8,18 +8,20 @@ import pandas as pd
 import seaborn as sns
 
 from eci.plots._context import _get_context
+from eci.plots.voting import vote_results_to_share_df
 
 
 def plurality_results_to_share_df(
     results_stacked: Mapping[str, Any],
     n_candidates: int,
 ) -> pd.DataFrame:
-    """Convert vmapped plurality results into long-format vote shares.
+    """Convert current plurality results, or legacy two-round results.
 
-    Expects keys ``vote_round_1`` and ``vote_final_round_2`` (per-voter
-    indices). Returns one row per ``(candidate, round)`` for each
-    simulation.
+    New code should use :func:`vote_results_to_share_df`, which works with
+    every current voting rule. The two-round adapter is retained for old files.
     """
+    if "votes_per_candidate" in results_stacked or "votes_matrix" in results_stacked:
+        return vote_results_to_share_df(results_stacked)
     first_round_votes = np.asarray(results_stacked["vote_round_1"])
     final_round_votes = np.asarray(results_stacked["vote_final_round_2"])
     voter_count = first_round_votes.shape[1]

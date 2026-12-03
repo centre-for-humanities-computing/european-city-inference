@@ -1,7 +1,7 @@
 """Tests for belief/preference/candidate KL gap helpers.
 
 These helpers now live in `eci.decision.utilities`.
-`_get_pref_belief_gap` was renamed to `_get_belief_preference_gap`
+`_get_pref_belief_gap` was renamed to `compute_belief_preference_divergence`
 (KL(beliefs || preferences)). Their public signatures take raw arrays
 instead of a `data` dict.
 """
@@ -10,8 +10,8 @@ import jax.numpy as jnp
 import pytest
 
 from eci.decision import (
-    _get_belief_preference_gap,
-    _get_pref_candidate_gap,
+    compute_belief_preference_divergence,
+    compute_candidate_preference_divergence,
 )
 
 
@@ -34,7 +34,7 @@ def mock_voting_arrays():
 
 def test_get_belief_preference_gap_identical(mock_voting_arrays):
     """KL divergence is zero when beliefs and preferences are identical."""
-    gaps = _get_belief_preference_gap(
+    gaps = compute_belief_preference_divergence(
         mock_voting_arrays["beliefs_mean"],
         mock_voting_arrays["beliefs_precision"],
         mock_voting_arrays["pref_mean"],
@@ -47,7 +47,7 @@ def test_get_belief_preference_gap_identical(mock_voting_arrays):
 
 def test_get_belief_preference_gap_value_check():
     """With unit precisions, KL per dim is 0.5*(μ_b-μ_p)^2; should sum across dims."""
-    gaps = _get_belief_preference_gap(
+    gaps = compute_belief_preference_divergence(
         beliefs_mean=jnp.array([[1.0, 1.0]]),
         beliefs_precision=jnp.array([[1.0, 1.0]]),
         pref_mean=jnp.array([[0.0, 0.0]]),
@@ -59,7 +59,7 @@ def test_get_belief_preference_gap_value_check():
 
 def test_get_pref_candidate_gap_broadcasting(mock_voting_arrays):
     """Every agent is compared against every candidate."""
-    gaps = _get_pref_candidate_gap(
+    gaps = compute_candidate_preference_divergence(
         mock_voting_arrays["pref_mean"],
         mock_voting_arrays["pref_precision"],
         mock_voting_arrays["cand_mean"],
@@ -71,7 +71,7 @@ def test_get_pref_candidate_gap_broadcasting(mock_voting_arrays):
 
 def test_get_pref_candidate_gap_values():
     """Verify broadcasting with hand-computed KL values."""
-    gaps = _get_pref_candidate_gap(
+    gaps = compute_candidate_preference_divergence(
         pref_mean=jnp.array([[0.0]]),
         pref_precision=jnp.array([[1.0]]),
         cand_mean=jnp.array([[1.0], [2.0]]),

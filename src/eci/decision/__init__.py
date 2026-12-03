@@ -1,14 +1,11 @@
 from eci.decision.response import (
     ResponseFunction,
-    response_function,
-    response_function_cross_entropy,
     response_function_efe,
+    response_function_kl,
     response_function_logpdf,
-    response_function_precision,
-    response_function_pref,
     response_function_random,
 )
-from eci.decision.sampling import _sample_choice, _sample_from_utilities
+from eci.decision.sampling import sample_choice, sample_from_utilities
 from eci.decision.scoring import (
     ScoringFn,
     score_absolute,
@@ -18,11 +15,11 @@ from eci.decision.scoring import (
 )
 from eci.decision.types import ElectionData, GaussianParameters, ResponseResult
 from eci.decision.utilities import (
-    _compute_candidate_utilities,
-    _get_belief_preference_gap,
-    _get_expected_free_energy,
-    _get_pref_candidate_cross_entropy,
-    _get_pref_candidate_gap,
+    compute_belief_preference_divergence,
+    compute_candidate_preference_cross_entropy,
+    compute_candidate_preference_divergence,
+    compute_candidate_utilities,
+    compute_expected_free_energy,
 )
 
 __all__ = [
@@ -37,21 +34,18 @@ __all__ = [
     "ElectionData",
     "ResponseResult",
     # Utilities
-    "_compute_candidate_utilities",
-    "_get_belief_preference_gap",
-    "_get_pref_candidate_gap",
-    "_get_pref_candidate_cross_entropy",
-    "_get_expected_free_energy",
+    "compute_candidate_utilities",
+    "compute_belief_preference_divergence",
+    "compute_candidate_preference_divergence",
+    "compute_candidate_preference_cross_entropy",
+    "compute_expected_free_energy",
     # Sampling
-    "_sample_choice",
-    "_sample_from_utilities",
+    "sample_choice",
+    "sample_from_utilities",
     # Response functions + Protocol
     "ResponseFunction",
-    "response_function",
-    "response_function_cross_entropy",
+    "response_function_kl",
     "response_function_efe",
     "response_function_logpdf",
-    "response_function_pref",
-    "response_function_precision",
     "response_function_random",
 ]

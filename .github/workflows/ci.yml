@@ -22,7 +22,7 @@ jobs:
           version: "latest"
           enable-cache: true
           python-version: "3.12"
-      - run: uv sync --all-extras --dev
+      - run: uv sync --locked --dev
       - name: Ruff (format + check)
         run: |
           uv run ruff format --check .
@@ -41,11 +41,13 @@ jobs:
         suite:
           - agents
           - decision
-          - environment
+          - perceptual
           - metrics
           - plots
           - response_protocol
+          - public_api
           - scoring
+          - simulation
           - utils
           - voting
     steps:
@@ -55,7 +57,7 @@ jobs:
           version: "latest"
           enable-cache: true
           python-version: "3.12"
-      - run: uv sync --all-extras --dev
+      - run: uv sync --locked --dev
       - name: pytest
         env:
           COVERAGE_FILE: .coverage.${{ matrix.suite }}
@@ -78,7 +80,7 @@ jobs:
           version: "latest"
           enable-cache: true
           python-version: "3.12"
-      - run: uv sync --all-extras --dev
+      - run: uv sync --locked --dev
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-*
@@ -106,7 +108,7 @@ jobs:
           version: "latest"
           enable-cache: true
           python-version: "3.12"
-      - run: uv sync --all-extras --dev
+      - run: uv sync --locked --dev
       - name: Install Graphviz
         run: sudo apt-get update && sudo apt-get install -y graphviz
       # Per-cell timeout bumped to 600 s so the heavier notebooks have room.
@@ -115,6 +117,6 @@ jobs:
           uv run python -m nbconvert \
             --to notebook \
             --execute \
-            --inplace \
+            --output-dir=results/notebooks \
             --ExecutePreprocessor.timeout=600 \
             notebooks/*.ipynb

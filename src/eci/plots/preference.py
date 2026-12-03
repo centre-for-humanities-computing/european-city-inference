@@ -73,12 +73,14 @@ def _create_preference_axes(
     dimension_count: int,
     existing_axes: Optional[np.ndarray],
 ) -> tuple[plt.Figure, list[plt.Axes]]:
-    """Create up to two preference axes or reuse axes supplied by the caller."""
+    """Create one axis per selected dimension or reuse supplied axes."""
     if existing_axes is not None:
         axes = list(np.atleast_1d(existing_axes))
+        if len(axes) < dimension_count:
+            raise ValueError("Provide an axis for each selected dimension.")
         return cast(plt.Figure, axes[0].figure), axes
 
-    plot_count = min(2, dimension_count)
+    plot_count = dimension_count
     figure, created_axes = plt.subplots(
         plot_count,
         1,
@@ -153,16 +155,26 @@ def _plot_preference_dimension(
 def plot_preference(
     env_data: Any,
     ax_array: Optional[np.ndarray] = None,
+    *,
+    dimensions: Optional[Sequence[int]] = None,
 ) -> Tuple[plt.Figure, list[plt.Axes]]:
-    """Plot preference distributions for voters and candidates."""
+    """Plot all preference dimensions, or an explicit subset in supplied order."""
     plot_data = _prepare_preference_plot_data(env_data)
-    figure, axes = _create_preference_axes(plot_data.dimension_count, ax_array)
+    selected = (
+        list(range(plot_data.dimension_count))
+        if dimensions is None
+        else list(dimensions)
+    )
+    if not selected or any(
+        index < 0 or index >= plot_data.dimension_count for index in selected
+    ):
+        raise ValueError("Select at least one valid preference dimension.")
+    figure, axes = _create_preference_axes(len(selected), ax_array)
     candidate_colors = sns.color_palette(
         "viridis",
         n_colors=plot_data.candidate_count,
     )
-    axes_to_plot = axes[: plot_data.dimension_count]
-    for dimension_index, axis in enumerate(axes_to_plot):
+    for dimension_index, axis in zip(selected, axes):
         _plot_preference_dimension(
             axis,
             plot_data,
@@ -177,14 +189,7 @@ def plot_vote_shares(
     df: pd.DataFrame, ax: Optional[plt.Axes] = None
 ) -> Tuple[plt.Figure, plt.Axes]:
     """Plot vote-share distributions per candidate × round."""
-    try:
-        plot_context = _get_context()
-    except NameError:
-        import contextlib
-
-        plot_context = contextlib.nullcontext()
-
-    with plot_context:
+    with _get_context():
         if ax is None:
             figure, ax = plt.subplots(figsize=(12, 6))
         else:

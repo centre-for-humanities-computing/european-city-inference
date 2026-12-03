@@ -19,8 +19,11 @@ def compute_vote_shares(
     since v0.1; falls back to the legacy keys (``qv_votes_matrix`` /
     per-voter ``votes`` indices) for older saved results.
     """
-    # Preferred: uniform votes_matrix → just sum over agents and normalise.
-    if "votes_matrix" in results_stacked:
+    if "votes_per_candidate" in results_stacked:
+        votes_per_candidate = np.asarray(
+            results_stacked["votes_per_candidate"], dtype=float
+        )
+    elif "votes_matrix" in results_stacked:
         votes_per_candidate = (
             np.asarray(results_stacked["votes_matrix"]).sum(axis=1).astype(float)
         )
@@ -41,6 +44,32 @@ def compute_vote_shares(
         raise KeyError("results_stacked must contain a 'votes' or 'votes_matrix' key")
     vote_totals = votes_per_candidate.sum(axis=1, keepdims=True)
     return votes_per_candidate / np.maximum(vote_totals, 1e-12)
+
+
+def vote_results_to_share_df(results_stacked: Mapping[str, Any]) -> pd.DataFrame:
+    """Convert any current voting rule's batched result into vote shares.
+
+    One row per simulation and candidate. Borda shares are shares of points;
+    quadratic shares are shares of votes, not shares of allocated credits.
+    """
+    if "votes_per_candidate" in results_stacked:
+        totals = np.asarray(results_stacked["votes_per_candidate"])
+    else:
+        totals = np.asarray(results_stacked["votes_matrix"]).sum(axis=1)
+    if totals.ndim != 2:
+        raise ValueError("Expected batched results with a leading simulation axis.")
+    n_simulations, n_candidates = totals.shape
+    shares = compute_vote_shares({"votes_per_candidate": totals}, n_candidates)
+    return pd.DataFrame(
+        {
+            "simulation_id": np.repeat(np.arange(n_simulations), n_candidates),
+            "candidate": np.tile(
+                [f"C{index}" for index in range(n_candidates)], n_simulations
+            ),
+            "share": shares.ravel(),
+            "round": "Round 1",
+        }
+    )
 
 
 def plot_voting_system_comparison(

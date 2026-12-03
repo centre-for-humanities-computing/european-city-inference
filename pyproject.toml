@@ -17,33 +17,12 @@ dependencies = [
     "jax>=0.4.30",
     "jaxlib>=0.4.30",
     "matplotlib>=3.10.3",
-    "networkx>=3.5",
     "numpy>=2.3.0",
     "pandas>=2.3.0",
     "pyhgf>=0.3.0",
     "seaborn>=0.13.2",
-    "pingouin>=0.5.5",
-    "importlib>=1.0.4",
+    "scipy>=1.13.1",
     "tqdm>=4.67.3",
-    "pymdown-extensions>=10.17.2",
-    "mkdocs-material>=9.7.1",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.4.2",
-    "pytest-cov",
-    "pytest-mock>=3.15.1",
-    "ruff",
-    "pre-commit>=4.3.0",
-    "ipykernel>=6.29.5",
-    "ipython>=9.6.0",
-    "jupyter>=1.1.1",
-    "marimo>=0.18.2",
-    "watermark",
-    "mkdocs-material",
-    "mkdocstrings[python]",
-    "mkdocs-jupyter",
 ]
 
 [tool.ruff]
@@ -76,13 +55,20 @@ addopts = "--cov=eci --cov-report=term --cov-report=html"
 [dependency-groups]
 dev = [
     "coverage>=7.10.7",
-    "mkdocs-git-revision-date-localized-plugin>=1.5.1",
-    "mkdocs-jupyter>=0.25.1",
-    "mkdocs-material>=9.7.1",
-    "mkdocs-minify-plugin>=0.8.0",
-    "mkdocstrings[python]>=1.0.2",
+    "ipykernel>=6.29.5",
+    "ipython>=9.6.0",
+    "ipywidgets>=8.1.0",
+    "jupyter>=1.1.1",
     "mypy>=1.18.2",
     "pytest>=8.4.2",
     "pytest-cov",
+    "pytest-mock>=3.15.1",
     "pre-commit>=4.3.0",
+    "ruff",
+]
+docs = [
+    "mkdocs-jupyter>=0.25.1",
+    "mkdocs-material>=9.7.1",
+    "mkdocstrings[python]>=1.0.2",
+    "pymdown-extensions>=10.17.2",
 ]

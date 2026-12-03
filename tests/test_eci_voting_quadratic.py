@@ -1,12 +1,12 @@
 """Tests for quadratic voting.
 
 Notes on the refactor:
-- `_vote_quadratic` no longer takes `env` but `(data, response_function, key)`.
+- `vote_quadratic` no longer takes `env` but `(data, response_function, key)`.
   Its return dict now uses keys `votes`, `winner`, `softmax`,
   `candidate_utilities`, `credits_spent`, `qv_votes_matrix` (no more
   `final_winner`, `vote_round_1`, `softmax_probs_round_1`).
 - `_compute_qv_allocation` uses Gumbel-top-k sampling rather than sequential
-  calls to `_sample_choice`.
+  calls to `sample_choice`.
 - `strategic_quadratic_vote` is currently commented out.
 """
 
@@ -16,8 +16,7 @@ import pytest
 
 from eci.voting import (
     _compute_qv_allocation,
-    _compute_sequential_qv_allocation,
-    _vote_quadratic,
+    vote_quadratic,
 )
 
 
@@ -41,7 +40,7 @@ class TestQuadraticVoting:
             sample_key, next_key = jax.random.split(key)
             return votes, softmax, utilities, next_key
 
-        results = _vote_quadratic(
+        results = vote_quadratic(
             data={}, response_function=fake_response_function, key=jax.random.PRNGKey(0)
         )
 
@@ -109,15 +108,3 @@ class TestQuadraticVoting:
         assert not jnp.isnan(votes_matrix).any()
         assert jnp.all(votes_matrix == 0)
         assert jnp.all(credits_spent == 0.0)
-
-    def test_sequential_allocation_name_remains_compatible(self):
-        """The previous private helper name remains available during migration."""
-        assert _compute_sequential_qv_allocation is _compute_qv_allocation
-
-    @pytest.mark.skip(
-        reason="strategic_quadratic_vote is currently commented out in "
-        "quadratic.py. Re-enable once strategic QV is restored."
-    )
-    def test_strategic_quadratic_vote_flow(self):
-        """Test the strategic QV flow. TODO: restore."""
-        pass

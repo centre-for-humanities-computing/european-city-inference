@@ -59,6 +59,8 @@ def generate_observations(
     jax.Array
         Observations with shape (n_steps, nodes).
     """
+    if lower_bound > upper_bound:
+        raise ValueError("The lower bound must not exceed the upper bound")
     # The extra dimension allows broadcasting across multiple nodes.
     time = jnp.arange(n_steps)[:, None]
 

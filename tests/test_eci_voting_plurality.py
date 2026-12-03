@@ -4,7 +4,7 @@ Notes on the refactor:
 - `_find_top_two_winners` was generalised to `_find_top_k_winners` in
   `eci.utils`. The single-winner case used in plurality is now
   `eci.utils._find_winner`.
-- `_vote_plurality` no longer takes `env` but `(data, response_function, key)`
+- `vote_plurality` no longer takes `env` but `(data, response_function, key)`
   and the second-round (top-2 runoff) is currently disabled (commented out)
   inside the function.
 - `strategic_vote` is currently commented out in `plurality.py`.
@@ -12,9 +12,8 @@ Notes on the refactor:
 
 import jax
 import jax.numpy as jnp
-import pytest
 
-from eci.voting import _vote_plurality
+from eci.voting import vote_plurality
 from eci.voting.utils import _find_top_k_winners, _find_winner
 
 
@@ -57,7 +56,7 @@ class TestPluralityVoting:
         data = {}  # response_function ignores it here
         key = jax.random.PRNGKey(0)
 
-        results = _vote_plurality(data, fake_response_function, key)
+        results = vote_plurality(data, fake_response_function, key)
 
         # Required keys (subset check — voting rules may add extras).
         required = {
@@ -76,19 +75,3 @@ class TestPluralityVoting:
         # Uniform fields introduced for VoteResult typing.
         assert results["votes_matrix"].shape == (n_agents, n_cand)
         assert results["votes_per_candidate"].shape == (n_cand,)
-
-    @pytest.mark.skip(
-        reason="2-round plurality (top-2 runoff) is currently commented out in "
-        "_vote_plurality. Re-enable once the runoff block is restored."
-    )
-    def test_vote_plurality_round_logic(self):
-        """Verifies the 2-Round Plurality Logic. TODO: restore."""
-        pass
-
-    @pytest.mark.skip(
-        reason="strategic_vote is currently commented out in plurality.py. "
-        "Re-enable once strategic plurality voting is restored."
-    )
-    def test_strategic_vote_weighting(self):
-        """Verifies Strategic Plurality Vote weighting. TODO: restore."""
-        pass

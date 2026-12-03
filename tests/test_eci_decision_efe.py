@@ -1,8 +1,8 @@
 """Tests for the Expected Free Energy decision model.
 
 Covers the three pieces that make up the active-inference vote:
-:func:`_fuse_belief_candidate` (the Bayesian update that turns a candidate's
-platform into an expected post-election world), :func:`_get_expected_free_energy`
+:func:`get_expected_future_belief_gap` (the Bayesian update that turns a candidate's
+platform into an expected post-election world), :func:`compute_expected_free_energy`
 (the risk + ambiguity score of that world), and :func:`response_function_efe`
 (the precision-weighted softmax over the negative scores).
 """
@@ -11,10 +11,10 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from eci.decision import _get_expected_free_energy, response_function_efe
-from eci.decision.utilities import _fuse_belief_candidate
-from eci.utils import cross_entropy, kl_divergence
-from eci.voting import _vote_plurality
+from eci.decision import compute_expected_free_energy, response_function_efe
+from eci.decision.utilities import get_expected_future_belief_gap
+from eci.maths import cross_entropy, kl_divergence
+from eci.voting import vote_plurality
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def four_candidate_data():
 
 
 def _efe(data, **kw):
-    return _get_expected_free_energy(
+    return compute_expected_free_energy(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],
@@ -58,7 +58,7 @@ class TestFuseBeliefCandidate:
         c_mean = jnp.array([[4.0], [-2.0]])
         c_prec = jnp.array([[1.0], [1.0]])
 
-        mean, prec = _fuse_belief_candidate(b_mean, b_prec, c_mean, c_prec)
+        mean, prec = get_expected_future_belief_gap(b_mean, b_prec, c_mean, c_prec)
 
         assert mean.shape == (2, 2, 1)
         assert prec.shape == (2, 2, 1)
@@ -72,7 +72,7 @@ class TestFuseBeliefCandidate:
     def test_fused_world_is_sharper_than_the_belief(self):
         """Combining two sources can only reduce uncertainty."""
         b_prec = jnp.array([[1.0, 2.0]])
-        _, prec = _fuse_belief_candidate(
+        _, prec = get_expected_future_belief_gap(
             jnp.zeros((1, 2)), b_prec, jnp.zeros((3, 2)), jnp.full((3, 2), 0.5)
         )
         assert bool(jnp.all(prec > b_prec[:, None, :]))
@@ -80,7 +80,7 @@ class TestFuseBeliefCandidate:
     def test_vague_candidate_barely_moves_the_world(self):
         """A low-precision platform leaves the belief roughly where it was."""
         b_mean = jnp.array([[0.0]])
-        mean, _ = _fuse_belief_candidate(
+        mean, _ = get_expected_future_belief_gap(
             b_mean, jnp.array([[10.0]]), jnp.array([[5.0]]), jnp.array([[1e-4]])
         )
         assert float(mean[0, 0, 0]) == pytest.approx(0.0, abs=1e-3)
@@ -92,7 +92,7 @@ class TestExpectedFreeEnergy:
     def test_equals_risk_plus_ambiguity(self, four_candidate_data):
         """G = KL(q_future || P) + H(q_future), the cross-entropy decomposition."""
         d = four_candidate_data
-        future_mean, future_prec = _fuse_belief_candidate(
+        future_mean, future_prec = get_expected_future_belief_gap(
             d["beliefs"]["mean"],
             d["beliefs"]["precision"],
             d["candidates"]["mean"],
@@ -109,7 +109,7 @@ class TestExpectedFreeEnergy:
     def test_matches_cross_entropy_of_the_fused_world(self, four_candidate_data):
         """G is exactly H(q_future, P), summed over preference dimensions."""
         d = four_candidate_data
-        future_mean, future_prec = _fuse_belief_candidate(
+        future_mean, future_prec = get_expected_future_belief_gap(
             d["beliefs"]["mean"],
             d["beliefs"]["precision"],
             d["candidates"]["mean"],
@@ -140,7 +140,7 @@ class TestExpectedFreeEnergy:
             "mean": jnp.array([[0.0, 0.0]]),
             "precision": jnp.array([[1.0, 1.0]]),
         }
-        both = _get_expected_free_energy(
+        both = compute_expected_free_energy(
             two_dim["mean"],
             two_dim["precision"],
             jnp.array([[1.0, 3.0]]),
@@ -149,7 +149,7 @@ class TestExpectedFreeEnergy:
             jnp.ones((1, 2)),
         )
         per_dim = [
-            _get_expected_free_energy(
+            compute_expected_free_energy(
                 two_dim["mean"][:, i : i + 1],
                 two_dim["precision"][:, i : i + 1],
                 jnp.array([[1.0, 3.0]])[:, i : i + 1],
@@ -234,6 +234,6 @@ class TestResponseFunctionEFE:
 
     def test_plugs_into_plurality(self, four_candidate_data, key):
         """Drop-in for the ResponseFunction protocol used by the voting rules."""
-        result = _vote_plurality(four_candidate_data, response_function_efe, key)
+        result = vote_plurality(four_candidate_data, response_function_efe, key)
         assert result["votes_per_candidate"].shape == (4,)
         assert int(result["winner"]) == 3

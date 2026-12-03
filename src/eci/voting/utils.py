@@ -2,6 +2,12 @@ import jax
 import jax.numpy as jnp
 
 
+def _eligible_winner(totals, utilities):
+    """Break ties by lowest eligible index, including zero-vote elections."""
+    eligible = jnp.any(jnp.isfinite(utilities), axis=0)
+    return jnp.argmax(jnp.where(eligible, totals, -jnp.inf))
+
+
 def _find_top_k_winners(
     votes_array: jnp.ndarray, num_candidates: int, k: int
 ) -> jnp.ndarray:
