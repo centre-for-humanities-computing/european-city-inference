@@ -1,66 +1,57 @@
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import jax.numpy as jnp
 from jax.scipy.stats import norm
 from jax.typing import ArrayLike
 
-from eci.decision.sampling import _sample_from_utilities
-from eci.decision.scoring import ScoringFn, score_normalized
+from eci.decision.sampling import sample_from_utilities
 from eci.decision.types import ElectionData, ResponseResult
 from eci.decision.utilities import (
-    _compute_candidate_utilities,
-    _get_belief_preference_gap,
-    _get_expected_free_energy,
-    _get_expected_future_belief_gap,
-    _get_pref_candidate_cross_entropy,
-    _get_pref_candidate_gap,
+    compute_candidate_utilities,
+    compute_expected_free_energy,
 )
 
 
 @runtime_checkable
 class ResponseFunction(Protocol):
-    """Protocol for vote-sampling response functions.
-
-    Anyone can implement a custom response function by writing a
-    callable matching this signature.
-
-    Parameters
-    ----------
-    data : dict
-        Agent data dict with keys ``"beliefs"``, ``"preferences"``,
-        ``"candidates"``.
-    key : jax.Array
-        A JAX PRNG key.
-    mask : jax.Array, optional
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it.
-
-    Returns
-    -------
-    vote : jax.Array, shape (n_agents,)
-        Sampled candidate index per agent.
-    softmax_probs : jax.Array, shape (n_agents, n_candidates)
-        Vote distribution per agent.
-    candidate_utilities : jax.Array, shape (n_agents, n_candidates)
-        Raw scores (logits) before softmax.
-    next_key : jax.Array
-        A PRNG key.
-    """
+    """Interface defining the expected signature of response functions."""
 
     def __call__(
         self,
         data: ElectionData,
         key: ArrayLike,
-        mask: Optional[ArrayLike] = None,
+        mask: ArrayLike | None = None,
     ) -> ResponseResult:
-        """Sample a vote per agent; see the class docstring for the contract."""
+        """Sample one vote per agent.
+
+        Parameters
+        ----------
+        data : ElectionData
+            Election data containing beliefs, preferences, and candidates.
+        key : ArrayLike
+            JAX PRNG key used for sampling.
+        mask : ArrayLike, optional
+            Boolean mask shared by all agents. True includes the candidate;
+            False excludes it. If None, all candidates are included.
+
+        Returns
+        -------
+        vote : jax.Array
+            Sampled candidate index for each agent.
+        softmax_probs : jax.Array
+            Probability of voting for each candidate, for each agent.
+        candidate_utilities : jax.Array
+            Candidate scores after masking and before softmax.
+        next_key : jax.Array
+            PRNG key for subsequent random operations.
+        """
         ...
 
 
-def response_function(
+def response_function_kl(
     data: ElectionData,
     key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
+    mask: ArrayLike | None = None,
     *args,
     **kwargs,
 ) -> ResponseResult:
@@ -68,59 +59,71 @@ def response_function(
 
     Parameters
     ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it.
+    data : ElectionData
+        Election data containing beliefs, preferences, and candidates,
+        each with mean and precision arrays.
+    key : ArrayLike
+        JAX PRNG key used for sampling.
+    mask : ArrayLike, optional
+        Boolean mask shared by all agents. True includes the candidate;
+        False excludes it. If None, all candidates are included.
 
     Returns
     -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
+    vote : jax.Array
+        Sampled candidate index for each agent.
+    softmax_probs : jax.Array
+        Probability of voting for each candidate, for each agent.
+    candidate_utilities : jax.Array
+        Normalised KL-based scores after masking and before softmax.
+    next_key : jax.Array
+        PRNG key for subsequent random operations.
     """
-    utilities, _, _ = _compute_candidate_utilities(data)
-    return _sample_from_utilities(utilities, key, mask)
+    utilities, _, _ = compute_candidate_utilities(data)
+    return sample_from_utilities(utilities, key, mask)
 
 
 def response_function_random(
     data: ElectionData,
     key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
+    mask: ArrayLike | None = None,
     *args,
     **kwargs,
 ) -> ResponseResult:
-    """Sample one vote uniformly at random from the candidate list.
+    """Sample one vote per agent from uniform distribution over candidates.
 
     Parameters
     ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key for seeding categorical sampling.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False``.
+    data : ElectionData
+        Election data containing beliefs, preferences, and candidates,
+        each with mean and precision arrays.
+    key : ArrayLike
+        JAX PRNG key used for sampling.
+    mask : ArrayLike, optional
+        Boolean mask shared by all agents. True includes the candidate;
+        False excludes it. If None, all candidates are included.
 
     Returns
     -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
+    vote : jax.Array
+        Sampled candidate index for each agent.
+    softmax_probs : jax.Array
+        Uniform voting probabilities over eligible candidates for each agent.
+    candidate_utilities : jax.Array
+        Candidate scores after masking and before softmax.
+    next_key : jax.Array
+        PRNG key for random operations.
     """
     n_agents = data["preferences"]["mean"].shape[0]
     n_candidates = data["candidates"]["mean"].shape[0]
     utilities = jnp.zeros((n_agents, n_candidates))
-    return _sample_from_utilities(utilities, key, mask)
+    return sample_from_utilities(utilities, key, mask)
 
 
 def response_function_logpdf(
     data: ElectionData,
     key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
+    mask: ArrayLike | None = None,
     *args,
     **kwargs,
 ) -> ResponseResult:
@@ -128,19 +131,26 @@ def response_function_logpdf(
 
     Parameters
     ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key for seeding categorical sampling.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False``.
+    data : ElectionData
+        Election data containing beliefs, preferences, and candidates,
+        each with mean and precision arrays.
+    key : ArrayLike
+        JAX PRNG key used for sampling.
+    mask : ArrayLike, optional
+        Boolean mask shared by all agents. True includes the candidate;
+        False excludes it. If None, all candidates are included.
 
     Returns
     -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
+    vote : jax.Array
+        Sampled candidate index for each agent.
+    softmax_probs : jax.Array
+        Probability of voting for each candidate, for each agent.
+    candidate_utilities : jax.Array
+        Gaussian log-density scores summed across dimensions, after masking
+        and before softmax.
+    next_key : jax.Array
+        PRNG key for subsequent random operations.
     """
     preference_means = data["preferences"]["mean"]
     preference_precisions = data["preferences"]["precision"]
@@ -153,192 +163,17 @@ def response_function_logpdf(
         scale=preference_scales[:, None, :],
     )
     utilities = jnp.sum(log_probability_per_dimension, axis=-1)
-    return _sample_from_utilities(utilities, key, mask)
+    return sample_from_utilities(utilities, key, mask)
 
 
-def response_function_pref(
-    data: ElectionData,
-    key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
-    *args,
-    **kwargs,
-) -> ResponseResult:
-    """Sample one vote per agent using negative KL(pref || candidate).
-
-    Parameters
-    ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key for seeding categorical sampling.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it (utility set to ``-inf`` before
-        softmax).
-
-    Returns
-    -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
-    """
-    preference_candidate_gap = _get_pref_candidate_gap(
-        data["candidates"]["mean"],
-        data["candidates"]["precision"],
-        data["preferences"]["mean"],
-        data["preferences"]["precision"],
-    )
-
-    utilities = -preference_candidate_gap
-    return _sample_from_utilities(utilities, key, mask)
-
-
-def response_function_cross_entropy(
-    data: ElectionData,
-    key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
-    *args,
-    **kwargs,
-) -> ResponseResult:
-    """Sample one vote per agent using negative cross-entropy H(candidate, pref).
-
-    The cross-entropy counterpart of :func:`response_function_pref`: it scores
-    each candidate by ``-H(candidate || preference)`` instead of ``-KL``. Since
-    ``H = KL + entropy(candidate)``, a diffuse (low-precision) candidate is
-    penalised even when its mean matches the preference.
-
-    Parameters
-    ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key for seeding categorical sampling.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it (utility set to ``-inf`` before
-        softmax).
-
-    Returns
-    -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
-    """
-    cross_entropy_gap = _get_pref_candidate_cross_entropy(
-        data["candidates"]["mean"],
-        data["candidates"]["precision"],
-        data["preferences"]["mean"],
-        data["preferences"]["precision"],
-    )
-
-    utilities = -cross_entropy_gap
-    return _sample_from_utilities(utilities, key, mask)
-
-
-def response_function_precision(
-    data: ElectionData,
-    key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
-    *args,
-    **kwargs,
-) -> ResponseResult:
-    r"""Sample one vote per agent with a **precision-weighted softmax**.
-
-    Parameters
-    ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it (utility set to ``-inf`` before
-        softmax).
-
-    Returns
-    -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
-    """
-    belief_precision_weight = jnp.sum(
-        data["beliefs"]["precision"], axis=-1, keepdims=True
-    )
-    preference_candidate_gap = _get_pref_candidate_gap(
-        data["candidates"]["mean"],
-        data["candidates"]["precision"],
-        data["preferences"]["mean"],
-        data["preferences"]["precision"],
-    )
-    utilities = -belief_precision_weight * preference_candidate_gap
-    return _sample_from_utilities(utilities, key, mask)
-
-
-def response_function_bayesian(
-    data: ElectionData,
-    key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
-    *args,
-    scoring_fn: ScoringFn = score_normalized,
-    **kwargs,
-) -> ResponseResult:
-    """Sample one vote per agent using Bayesian fusion of beliefs and candidates.
-
-    Unlike standard response functions that compare preferences directly to
-    the candidate's platform, this function models the election as an
-    observation. The agent infers an expected future world by fusing their
-    current belief with the candidate's platform (weighted by precision),
-    and evaluates this future against their preferences.
-
-    Parameters
-    ----------
-    data
-        Agent data dict with keys ``"beliefs"``, ``"preferences"``, ``"candidates"``.
-    key
-        A JAX PRNG key.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it.
-    scoring_fn
-        A function to convert the current and future KL gaps into utilities.
-    **kwargs
-        Additional keyword arguments passed to the scoring function.
-
-    Returns
-    -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract.
-    """
-    current_gap = _get_belief_preference_gap(
-        data["beliefs"]["mean"],
-        data["beliefs"]["precision"],
-        data["preferences"]["mean"],
-        data["preferences"]["precision"],
-    )
-
-    future_gap = _get_expected_future_belief_gap(
-        data["beliefs"]["mean"],
-        data["beliefs"]["precision"],
-        data["preferences"]["mean"],
-        data["preferences"]["precision"],
-        data["candidates"]["mean"],
-        data["candidates"]["precision"],
-    )
-
-    utilities = scoring_fn(current_gap, future_gap)
-
-    return _sample_from_utilities(utilities, key, mask)
-
-
-# TODO: Maybe give full data parameter instead of dataframe
 def response_function_efe(
-    data: dict,
+    data: ElectionData,
     key: ArrayLike,
-    mask: Optional[ArrayLike] = None,
+    mask: ArrayLike | None = None,
     *args,
     gamma: float = 1.0,
     **kwargs,
-) -> tuple[ArrayLike, ArrayLike, ArrayLike, ArrayLike]:
+) -> ResponseResult:
     r"""Sample one vote per agent by minimising **Expected Free Energy**.
 
     This is the active-inference / Bayesian-decision-theory response function.
@@ -363,26 +198,32 @@ def response_function_efe(
 
     Parameters
     ----------
-    data
-        Agent data dict with ``beliefs``, ``preferences``, ``candidates``,
-        each holding ``mean`` and ``precision`` arrays.
-    key
-        A JAX PRNG key.
-    mask
-        Boolean array of shape ``(n_candidates,)``. ``True`` keeps the
-        candidate, ``False`` excludes it (utility set to ``-inf`` before
-        softmax).
-    gamma
-        Action precision (inverse softmax temperature). Larger ``gamma`` makes
-        the vote sharper; ``gamma -> 0`` makes it uniform.
+    data : ElectionData
+        Election data containing beliefs, preferences, and candidates,
+        each with mean and precision arrays.
+    key : ArrayLike
+        JAX PRNG key used for sampling.
+    mask : ArrayLike, optional
+        Boolean mask shared by all agents. True includes the candidate;
+        False excludes it. If None, all candidates are included.
+    gamma : float, optional
+        Action precision (inverse softmax temperature), default 1.0.
+        Larger values make the vote sharper; zero gives a uniform
+        distribution over eligible candidates.
 
     Returns
     -------
-    vote, softmax_probs, candidate_utilities, next_key
-        See :class:`ResponseFunction` for the full shape contract. Here
-        ``candidate_utilities`` are the negative-EFE scores ``-gamma * G(c)``.
+    vote : jax.Array
+        Sampled candidate index for each agent.
+    softmax_probs : jax.Array
+        Probability of voting for each candidate, for each agent.
+    candidate_utilities : jax.Array
+        Negative expected free energy scores (-gamma * G(c)), after masking
+        and before softmax.
+    next_key : jax.Array
+        PRNG key for subsequent random operations.
     """
-    free_energy = _get_expected_free_energy(
+    free_energy = compute_expected_free_energy(
         data["beliefs"]["mean"],
         data["beliefs"]["precision"],
         data["preferences"]["mean"],
@@ -392,4 +233,4 @@ def response_function_efe(
     )
 
     utilities = -gamma * free_energy
-    return _sample_from_utilities(utilities, key, mask)
+    return sample_from_utilities(utilities, key, mask)

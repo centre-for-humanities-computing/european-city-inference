@@ -1,6 +1,6 @@
 """Tests for Borda count voting.
 
-`_vote_borda` ranks candidates by each agent's `candidate_utilities` (returned
+`vote_borda` ranks candidates by each agent's `candidate_utilities` (returned
 by the response function), awards `n_cand - 1 .. 0` points per agent, sums them,
 and elects the highest total (ties broken by lowest candidate index).
 """
@@ -8,7 +8,7 @@ and elects the highest total (ties broken by lowest candidate index).
 import jax
 import jax.numpy as jnp
 
-from eci.voting import _vote_borda
+from eci.voting import vote_borda
 
 
 class TestBordaVoting:
@@ -36,7 +36,7 @@ class TestBordaVoting:
                 [0.2, 0.7, 0.1],  # ranks -> [1, 2, 0]
             ]
         )
-        result = _vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
+        result = vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
 
         required = {
             "votes",
@@ -65,7 +65,7 @@ class TestBordaVoting:
                 [0.1, 0.5, 0.9],  # ranks -> [0, 1, 2]
             ]
         )
-        result = _vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
+        result = vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
         # cand0 = 4, cand1 = 3, cand2 = 2 -> here plurality leader (cand0) still wins,
         # but cand1 is a strong broadly-acceptable runner-up.
         assert jnp.array_equal(result["votes_per_candidate"], jnp.array([4, 3, 2]))
@@ -75,7 +75,7 @@ class TestBordaVoting:
         """Indifferent voters must not systematically favour a candidate index."""
         utilities = jnp.zeros((2, 3))
 
-        result = _vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
+        result = vote_borda({}, self._fake_response(utilities), jax.random.PRNGKey(0))
 
         assert jnp.array_equal(result["votes_matrix"], jnp.ones((2, 3)))
         assert jnp.array_equal(result["votes_per_candidate"], jnp.full(3, 2.0))

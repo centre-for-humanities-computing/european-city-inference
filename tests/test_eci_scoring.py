@@ -5,7 +5,7 @@ import pytest
 
 from eci.decision import (
     ScoringFn,
-    _compute_candidate_utilities,
+    compute_candidate_utilities,
     score_absolute,
     score_inverted,
     score_normalized,
@@ -101,7 +101,7 @@ def test_product_argmax_matches_min_distance(gaps):
 
 
 # -------------------------------------------------------------------------
-# Integration with _compute_candidate_utilities
+# Integration with compute_candidate_utilities
 # -------------------------------------------------------------------------
 @pytest.fixture
 def small_data():
@@ -123,16 +123,16 @@ def small_data():
 
 
 def test_default_scoring_is_normalized(small_data):
-    """Calling _compute_candidate_utilities with no scoring_fn = score_normalized."""
-    default = _compute_candidate_utilities(small_data)
-    explicit = _compute_candidate_utilities(small_data, scoring_fn=score_normalized)
+    """Calling compute_candidate_utilities with no scoring_fn = score_normalized."""
+    default = compute_candidate_utilities(small_data)
+    explicit = compute_candidate_utilities(small_data, scoring_fn=score_normalized)
     assert jnp.allclose(default[0], explicit[0])
 
 
 @pytest.mark.parametrize("fn", ALL_STRATEGIES, ids=lambda f: f.__name__)
 def test_compute_utilities_dispatch(small_data, fn):
     """All four strategies plug in via the scoring_fn parameter."""
-    utilities, pref_gap, belief_gap = _compute_candidate_utilities(
+    utilities, pref_gap, belief_gap = compute_candidate_utilities(
         small_data, scoring_fn=fn
     )
     assert utilities.shape == pref_gap.shape

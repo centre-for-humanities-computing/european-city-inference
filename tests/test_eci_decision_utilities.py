@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from eci.decision import _compute_candidate_utilities, _sample_choice
+from eci.decision import compute_candidate_utilities, sample_choice
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def mock_decision_data():
 
 
 def test_sample_choice_shapes():
-    """Verifies that the output shapes of _sample_choice are correct."""
+    """Verifies that the output shapes of sample_choice are correct."""
     key = jax.random.PRNGKey(42)
     # Preferences for 5 agents and 3 candidates
     preferences = jnp.array(
@@ -42,7 +42,7 @@ def test_sample_choice_shapes():
         ]
     )
 
-    vote, softmax_probs = _sample_choice(key, preferences)
+    vote, softmax_probs = sample_choice(key, preferences)
 
     assert vote.shape == (5,)
     assert softmax_probs.shape == (5, 3)
@@ -54,7 +54,7 @@ def test_sample_choice_determinism():
     key = jax.random.PRNGKey(0)
     preferences = jnp.array([[100.0, 0.0, 0.0]])
 
-    vote, softmax_probs = _sample_choice(key, preferences)
+    vote, softmax_probs = sample_choice(key, preferences)
 
     assert vote[0] == 0
     assert softmax_probs[0, 0] > 0.99
@@ -82,7 +82,7 @@ def test_compute_candidate_utilities_logic():
         },
     }
 
-    pref_scores, cand_gap, belief_gap = _compute_candidate_utilities(data)
+    pref_scores, cand_gap, belief_gap = compute_candidate_utilities(data)
 
     assert pref_scores.shape == (1, 2)
     assert cand_gap.shape == (1, 2)
@@ -112,7 +112,7 @@ def test_compute_candidate_utilities_broadcast():
         },
     }
 
-    pref_scores, cand_gap, belief_gap = _compute_candidate_utilities(data)
+    pref_scores, cand_gap, belief_gap = compute_candidate_utilities(data)
 
     for i in range(pref_scores.shape[0]):
         for j in range(pref_scores.shape[1]):

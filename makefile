@@ -1,33 +1,36 @@
+.PHONY: install jupyterlab pre-commit pre-commit-update lint tests run-all-notebooks
 
 install:
-	@echo "--- 🚀 Installing project ---"
-	curl -LsSf https://astral.sh/uv/install.sh | sh
-	uv venv
-	bash -c "source .venv/bin/activate"
-	uv sync
-	uv pip install -e .
+	uv sync --locked
 
 jupyterlab:
-	uv run ipython kernel install --user --env VIRTUAL_ENV $(pwd)/.venv --name=european_cities
-	uv run --with jupyter jupyter lab --port 4444
+	uv run ipython kernel install --user --env VIRTUAL_ENV "$(CURDIR)/.venv" --name=european_cities
+	uv run jupyter lab --port 4444
 
 pre-commit:
-	@echo "--- 🧹 Running pre-commit on all files ---"
 	uv run pre-commit install
-	uv run pre-commit autoupdate
 	uv run pre-commit run --all-files
 
+pre-commit-update:
+	uv run pre-commit autoupdate
+
 lint:
-	@echo "--- 🧹 Running linters ---"
-	uv run ruff format . 						        # running ruff formatting
-	uv run ruff check **/*.py --fix						# running ruff linting
+	uv run ruff format .
+	uv run ruff check . --fix
 
 tests:
-	uv run pytest tests --cov=src --cov-report=term-missing --cov-report=html
+	uv run pytest tests
 
 run-all-notebooks:
-	@echo "--- 📚 Running all notebooks ---"
-	cd notebooks/ && uv run python -m nbconvert *.ipynb --to notebook --execute --inplace
+	uv run jupyter nbconvert notebooks/*.ipynb --to notebook --execute --output-dir=results/notebooks --ExecutePreprocessor.timeout=600
+
+.PHONY: check
+
+check:
+	uv run --locked ruff format --check .
+	uv run --locked ruff check .
+	uv run --locked mypy src/ --ignore-missing-imports --warn-unused-ignores
+	uv run --locked pytest tests
 
 # `docs/` exists as a directory, so the target must be phony.
 .PHONY: docs

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import List, Tuple
 
 import jax
 
@@ -12,7 +11,7 @@ class PopulationConfig:
 
     Attributes
     ----------
-    num_voters, num_candidates, num_preferences :
+    number_of_voters, number_of_candidates, number_of_preferences :
         Shapes of the population.
     preference_mean_range, preference_precision_range :
         ``(low, high)`` uniform-sample ranges for voter preferences.
@@ -26,13 +25,13 @@ class PopulationConfig:
         Master PRNG seed for sampling.
     """
 
-    num_voters: int
-    num_candidates: int
-    num_preferences: int
-    preference_mean_range: Tuple[float, float] = (-5.0, 5.0)
-    preference_precision_range: Tuple[float, float] = (0.05, 1.0)
-    policy_mean_range: Tuple[float, float] = (-5.0, 5.0)
-    policy_precision_range: Tuple[float, float] = (0.05, 1.0)
+    number_of_voters: int
+    number_of_candidates: int
+    number_of_preferences: int
+    preference_mean_range: tuple[float, float] = (-5.0, 5.0)
+    preference_precision_range: tuple[float, float] = (0.05, 1.0)
+    policy_mean_range: tuple[float, float] = (-5.0, 5.0)
+    policy_precision_range: tuple[float, float] = (0.05, 1.0)
     tonic_volatility_mean: float = -2.0
     tonic_volatility_std: float = 0.01
     seed: int = 42
@@ -41,9 +40,9 @@ class PopulationConfig:
     def from_env_config(cls, env_config) -> "PopulationConfig":
         """Build a PopulationConfig from a flat :class:`EnvConfig`."""
         return cls(
-            num_voters=env_config.num_voters,
-            num_candidates=env_config.num_candidates,
-            num_preferences=env_config.num_preferences,
+            number_of_voters=env_config.number_of_voters,
+            number_of_candidates=env_config.number_of_candidates,
+            number_of_preferences=env_config.number_of_preferences,
             tonic_volatility_mean=env_config.tonic_volatility_mean,
             tonic_volatility_std=env_config.tonic_volatility_std,
             seed=env_config.seed,
@@ -93,7 +92,7 @@ class Population:
             candidate_precisions=candidate_precisions,
         )
 
-    def as_voters(self, start_id: int = 0) -> List[Voter]:
+    def as_voters(self, start_id: int = 0) -> list[Voter]:
         """Materialise voters as a list of :class:`Voter` dataclasses.
 
         Lossy: trajectory / vote_round_* fields are reset to defaults.
@@ -105,38 +104,43 @@ class Population:
         return [
             Voter(
                 id=start_id + i,
-                preferences={"mean": means[i], "precision": precs[i]},
+                preferences={"mean": means[i].copy(), "precision": precs[i].copy()},
                 tonic_volatility=float(vols[i]),
             )
             for i in range(self.voter_means.shape[0])
         ]
 
-    def as_candidates(self, start_id: int = 0) -> List[Candidate]:
+    def as_candidates(self, start_id: int = 0) -> list[Candidate]:
         """Materialise candidates as a list of :class:`Candidate` dataclasses."""
         means = jax.device_get(self.candidate_means)
         precs = jax.device_get(self.candidate_precisions)
         return [
             Candidate(
                 id=start_id + i,
-                policy={"mean": means[i], "precision": precs[i]},
+                policy={"mean": means[i].copy(), "precision": precs[i].copy()},
             )
             for i in range(self.candidate_means.shape[0])
         ]
 
     @property
-    def n_voters(self) -> int:
+    def number_of_voters(self) -> int:
         """Number of voters in the population."""
         return self.voter_means.shape[0]
 
     @property
-    def n_candidates(self) -> int:
+    def number_of_candidates(self) -> int:
         """Number of candidates in the population."""
         return self.candidate_means.shape[0]
 
     @property
-    def n_preferences(self) -> int:
+    def number_of_preferences(self) -> int:
         """Number of preference dimensions per agent."""
         return self.voter_means.shape[1]
+
+    # Compatibility properties; use the explicit names in new code.
+    n_voters = number_of_voters
+    n_candidates = number_of_candidates
+    n_preferences = number_of_preferences
 
 
 # Register Population as a JAX pytree (all fields are data fields).
@@ -172,18 +176,18 @@ def _sample_voter_arrays(key, config: PopulationConfig):
     k_mean, k_prec, k_vol = jax.random.split(key, 3)
     means = jax.random.uniform(
         k_mean,
-        shape=(config.num_voters, config.num_preferences),
+        shape=(config.number_of_voters, config.number_of_preferences),
         minval=config.preference_mean_range[0],
         maxval=config.preference_mean_range[1],
     )
     precisions = jax.random.uniform(
         k_prec,
-        shape=(config.num_voters, config.num_preferences),
+        shape=(config.number_of_voters, config.number_of_preferences),
         minval=config.preference_precision_range[0],
         maxval=config.preference_precision_range[1],
     )
     volatilities = (
-        jax.random.normal(k_vol, shape=(config.num_voters,))
+        jax.random.normal(k_vol, shape=(config.number_of_voters,))
         * config.tonic_volatility_std
         + config.tonic_volatility_mean
     )
@@ -208,13 +212,13 @@ def _sample_candidate_arrays(key, config: PopulationConfig):
     k_mean, k_prec = jax.random.split(key)
     means = jax.random.uniform(
         k_mean,
-        shape=(config.num_candidates, config.num_preferences),
+        shape=(config.number_of_candidates, config.number_of_preferences),
         minval=config.policy_mean_range[0],
         maxval=config.policy_mean_range[1],
     )
     precisions = jax.random.uniform(
         k_prec,
-        shape=(config.num_candidates, config.num_preferences),
+        shape=(config.number_of_candidates, config.number_of_preferences),
         minval=config.policy_precision_range[0],
         maxval=config.policy_precision_range[1],
     )

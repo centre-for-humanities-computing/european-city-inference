@@ -1,55 +1,66 @@
-from typing import TypedDict
+"""Shared contracts for voting rules and their results."""
 
+from typing import Any, NotRequired, Protocol, TypedDict
+
+import jax
 from jax.typing import ArrayLike
 
+from eci.decision.response import ResponseFunction
+from eci.decision.types import ElectionData
 
-class VoteResult(TypedDict, total=False):
-    """Uniform return type for voting rules.
 
-    The fields under "Always present" are guaranteed by every voting
-    function in :mod:`eci.voting`. Extra fields appear only for
-    specific rules (e.g. ``credits_spent`` for quadratic).
+class VoteResult(TypedDict):
+    """Result of an election, with JAX arrays throughout.
 
-    Always present
-    --------------
-    votes_matrix : ArrayLike, shape (n_agents, n_candidates)
-        Per-(agent, candidate) vote count. One-hot for plurality;
-        integer-valued (from QV sqrt rule) for quadratic.
-    votes_per_candidate : ArrayLike, shape (n_candidates,)
-        Total votes per candidate, summed over agents.
-    winner : ArrayLike, scalar int
-        Elected candidate index, equal to ``argmax(votes_per_candidate)``
-        with deterministic tie-breaking on the lowest index.
-    softmax : ArrayLike, shape (n_agents, n_candidates)
-        Per-agent intended vote distribution (softmax of utilities).
-    candidate_utilities : ArrayLike, shape (n_agents, n_candidates)
-        Raw scores before softmax.
+    ``votes_matrix`` has shape ``(voters, candidates)``: one-hot votes for
+    plurality, integer votes for quadratic voting, and points for Borda.
+    ``votes_per_candidate`` sums this matrix over voters. ``winner_index``
+    is a scalar candidate array index; ties use the lowest eligible index.
+    ``vote_probabilities`` and ``candidate_utilities`` have shape
+    ``(voters, candidates)`` and describe the response function's distribution
+    and masked scores. They do not represent the aggregated election outcome.
 
-    QV-specific
-    -----------
-    credits_spent : ArrayLike, shape (n_agents, n_candidates)
-        Per-(agent, candidate) credits allocated. Only present in QV.
+    Quadratic voting also returns ``credits_allocated``: credits assigned to
+    each voter-candidate pair, before converting credits to integer votes.
+    These allocations can differ from actual vote costs after rounding.
+    Majority judgment also returns ``majority_grades``: each candidate's
+    median grade.
 
-    Legacy (deprecated — will be removed in v0.2)
-    ---------------------------------------------
-    votes : ArrayLike
-        For plurality: per-agent chosen candidate index (n_agents,).
-        For quadratic: per-candidate vote totals (n_candidates,).
-        Prefer ``votes_matrix`` or ``votes_per_candidate``.
-    qv_votes_matrix : ArrayLike
-        Alias of ``votes_matrix`` for QV. Prefer ``votes_matrix``.
+    Batched simulations prepend a simulation axis to every array. Legacy keys
+    remain available in 0.1; see the migration guide for their replacements.
     """
 
-    # Always present
-    votes_matrix: ArrayLike
-    votes_per_candidate: ArrayLike
-    winner: ArrayLike
-    softmax: ArrayLike
-    candidate_utilities: ArrayLike
+    votes_matrix: jax.Array
+    votes_per_candidate: jax.Array
+    winner_index: jax.Array
+    vote_probabilities: jax.Array
+    candidate_utilities: jax.Array
+    credits_allocated: NotRequired[jax.Array]
+    majority_grades: NotRequired[jax.Array]
 
-    # QV-specific
-    credits_spent: ArrayLike
+    # Compatibility keys; not required from custom voting rules.
+    softmax: NotRequired[jax.Array]
+    credits_spent: NotRequired[jax.Array]
+    votes: NotRequired[jax.Array]
+    qv_votes_matrix: NotRequired[jax.Array]
+    winner: NotRequired[jax.Array]
 
-    # Legacy
-    votes: ArrayLike
-    qv_votes_matrix: ArrayLike
+
+class VotingFunction(Protocol):
+    """Callable accepted by ``Environment.simulate`` and ``simulate_batch``.
+
+    Bind rule-specific options with ``functools.partial`` or pass them through
+    the environment. A batched rule must be compatible with ``jax.vmap``.
+    """
+
+    def __call__(
+        self,
+        data: ElectionData,
+        response_function: ResponseFunction,
+        key: jax.Array,
+        *args: Any,
+        mask: ArrayLike | None = None,
+        **kwargs: Any,
+    ) -> VoteResult:
+        """Aggregate an election using a response function and an explicit key."""
+        ...

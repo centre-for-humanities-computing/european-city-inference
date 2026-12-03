@@ -12,20 +12,18 @@ import pytest
 
 from eci.decision import (
     ResponseFunction,
-    response_function,
-    response_function_cross_entropy,
+    response_function_efe,
+    response_function_kl,
     response_function_logpdf,
-    response_function_precision,
-    response_function_pref,
+    response_function_random,
 )
-from eci.voting import _vote_plurality, _vote_quadratic
+from eci.voting import vote_plurality, vote_quadratic
 
 BUILTIN_RESPONSE_FNS = [
-    response_function,
+    response_function_efe,
+    response_function_kl,
     response_function_logpdf,
-    response_function_pref,
-    response_function_cross_entropy,
-    response_function_precision,
+    response_function_random,
 ]
 
 
@@ -122,15 +120,15 @@ def test_custom_response_satisfies_protocol():
 
 
 def test_custom_response_works_with_plurality(small_data, key):
-    """A user-defined response function works with _vote_plurality."""
-    result = _vote_plurality(small_data, custom_uniform_response, key)
+    """A user-defined response function works with vote_plurality."""
+    result = vote_plurality(small_data, custom_uniform_response, key)
     assert "winner" in result
     assert "votes" in result
     assert result["votes"].shape == (small_data["preferences"]["mean"].shape[0],)
 
 
 def test_custom_response_works_with_quadratic(small_data, key):
-    """A user-defined response function works with _vote_quadratic."""
-    result = _vote_quadratic(small_data, custom_uniform_response, key)
+    """A user-defined response function works with vote_quadratic."""
+    result = vote_quadratic(small_data, custom_uniform_response, key)
     assert "votes" in result
     assert result["votes"].shape == (small_data["candidates"]["mean"].shape[0],)

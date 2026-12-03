@@ -10,13 +10,13 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints
 
-# --- Virtual env / lockfile ---
+# --- Virtual env ---
 .venv/
-uv.lock
 
 # --- Coverage / test artifacts ---
 htmlcov/
 .coverage
+.coverage.*
 coverage.xml
 
 # --- Editor / OS ---
@@ -41,7 +41,5 @@ docs/tutorials/*.md
 /plots/
 /results/
 LITERATURE.md
-.gitignore
 RESEARCH.md
 PAPER_PLAN.md
-notebooks/run_election_from_data.ipynb

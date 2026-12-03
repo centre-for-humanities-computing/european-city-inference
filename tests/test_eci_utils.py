@@ -1,16 +1,10 @@
-from unittest.mock import MagicMock
-
+import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from eci.observations import _get_parameter_trajectory, generate_observations
-from eci.utils import (
-    _extract_env_data_vectorized,
-    cross_entropy,
-    get_voter_trajectory_data,
-    kl_divergence,
-)
+from eci.maths import cross_entropy, kl_divergence
+from eci.observations import generate_observations
 
 
 class TestKLDivergence:
@@ -80,155 +74,117 @@ class TestCrossEntropy:
 
 
 class TestDataGeneration:
-    """Tests for generate_observations and trajectory logic."""
+    """Tests for stable observations and permanent shocks."""
 
-    def test_get_parameter_trajectory_phase(self):
-        """Test 'phase' shock pattern (A -> B -> A)."""
-        n_steps = 10
-        s_time = 2
-        r_time = 5
-        params = ((1.0, 1.0), (10.0, 10.0))  # (Normal, Shock)
+    def test_stable_observations_sample_the_baseline_distribution(self):
+        """Stable observations fluctuate around the same baseline throughout."""
+        observations = generate_observations(
+            n_steps=30, nodes=2, shock=False, key=jax.random.key(123)
+        )
+        expected_observations = jax.random.beta(
+            jax.random.key(123), 15.0, 1.0, shape=(30, 2)
+        )
+        np.testing.assert_array_equal(observations, expected_observations)
+        assert np.ptp(observations) > 0
 
-        alpha, beta = _get_parameter_trajectory(
-            n_steps, s_time, r_time, "phase", "linear", params
+    def test_shock_changes_distribution_at_one_third_and_persists(self):
+        """The baseline is shared before the shock; the new distribution persists."""
+        stable = generate_observations(
+            n_steps=90, nodes=200, shock=False, key=jax.random.key(123)
+        )
+        shocked = generate_observations(
+            n_steps=90,
+            nodes=200,
+            shock=True,
+            shock_start=30,
+            shock_end=90,
+            key=jax.random.key(123),
+        )
+        np.testing.assert_array_equal(shocked[:30], stable[:30])
+        assert np.mean(shocked[:30]) == pytest.approx(15 / 16, abs=0.02)
+        assert np.mean(shocked[30:60]) == pytest.approx(0.5, abs=0.02)
+        assert np.mean(shocked[60:]) == pytest.approx(0.5, abs=0.02)
+
+    @pytest.mark.parametrize("shock", [False, True])
+    def test_generate_observations_shape_bounds_and_scaling(self, shock):
+        """Rescaling preserves the sampled signal and the requested dimensions."""
+        unit_observations = generate_observations(
+            n_steps=20, nodes=3, shock=shock, key=jax.random.key(42)
+        )
+        observations = generate_observations(
+            n_steps=20,
+            nodes=3,
+            shock=shock,
+            lower_bound=-5.0,
+            upper_bound=5.0,
+            key=jax.random.key(42),
+        )
+        assert observations.shape == (20, 3)
+        assert np.all((observations >= -5.0) & (observations <= 5.0))
+        np.testing.assert_allclose(observations, -5 + 10 * unit_observations)
+
+    @pytest.mark.parametrize("shock", [False, True])
+    def test_generate_observations_reproducibility(self, shock):
+        """The same key reproduces the observations for either case."""
+        first_observations = generate_observations(
+            n_steps=10, nodes=2, shock=shock, key=jax.random.key(123)
+        )
+        second_observations = generate_observations(
+            n_steps=10, nodes=2, shock=shock, key=jax.random.key(123)
+        )
+        np.testing.assert_array_equal(first_observations, second_observations)
+
+    @pytest.mark.parametrize("number_of_steps", [0, 1, 2])
+    @pytest.mark.parametrize("shock", [False, True])
+    def test_short_observation_streams(self, number_of_steps, shock):
+        """Empty and short streams preserve their shape without invalid indexing."""
+        observations = generate_observations(
+            n_steps=number_of_steps, nodes=2, shock=shock, key=jax.random.key(42)
+        )
+        assert observations.shape == (number_of_steps, 2)
+        assert np.isfinite(observations).all()
+
+    def test_reversed_observation_bounds_are_rejected(self):
+        """An inverted output range is a configuration error."""
+        with pytest.raises(ValueError, match="lower bound"):
+            generate_observations(
+                n_steps=10,
+                nodes=2,
+                key=jax.random.key(0),
+                lower_bound=5.0,
+                upper_bound=-5.0,
+            )
+
+    @pytest.mark.parametrize("shock", [False, True])
+    def test_jit_accepts_a_dynamic_shock_flag(self, shock):
+        """Compiled generation accepts a traced shock flag and returns JAX arrays."""
+        compiled_generator = jax.jit(
+            generate_observations,
+            static_argnames=("n_steps", "nodes", "lower_bound", "upper_bound"),
+        )
+        key = jax.random.key(42)
+        observations = compiled_generator(
+            n_steps=12,
+            nodes=2,
+            key=key,
+            shock=jnp.asarray(shock),
+            lower_bound=-5.0,
+            upper_bound=5.0,
+        )
+        expected_observations = generate_observations(
+            n_steps=12, nodes=2, key=key, shock=shock, lower_bound=-5.0, upper_bound=5.0
+        )
+        assert isinstance(observations, jax.Array)
+        np.testing.assert_allclose(
+            observations, expected_observations, rtol=1e-5, atol=1e-6
         )
 
-        # Before shock
-        assert alpha[0] == 1.0
-        # During shock (indices 2, 3, 4)
-        assert np.all(alpha[2:5] == 10.0)
-        # After recovery (index 5+)
-        assert np.all(alpha[5:] == 1.0)
-
-    def test_get_parameter_trajectory_sudden(self):
-        """Test 'sudden' shock pattern (A -> B...)."""
-        n_steps = 10
-        s_time = 5
-        r_time = 8
-        params = ((1.0, 1.0), (10.0, 10.0))
-
-        alpha, beta = _get_parameter_trajectory(
-            n_steps, s_time, r_time, "sudden", "linear", params
-        )
-
-        # Before shock
-        assert np.all(alpha[:5] == 1.0)
-        # After shock (persists until end)
-        assert np.all(alpha[5:] == 10.0)
-
-    def test_generate_observations_shape_and_bounds(self):
-        """Test that output shape is correct and values are within [0,1]."""
-        n_nodes = 3
-        n_steps = 20
-
-        obs = generate_observations(n_nodes, n_steps, seed=42)
-
-        assert obs.shape == (n_steps, n_nodes)
-        assert np.min(obs) >= 0.0
-        assert np.max(obs) <= 1.0
-
-    def test_generate_observations_reproducibility(self):
-        """Test that fixing the seed produces identical results."""
-        obs1 = generate_observations(2, 10, seed=123)
-        obs2 = generate_observations(2, 10, seed=123)
-        assert np.array_equal(obs1, obs2)
-
-    def test_scenario_two_without_pattern_is_stable(self):
-        """Scenario 2 only introduces a shock when a pattern is requested."""
-        stable = generate_observations(2, 30, scenario=1, seed=123)
-        no_pattern = generate_observations(
-            2, 30, scenario=2, shock_pattern=None, seed=123
-        )
-        assert np.array_equal(stable, no_pattern)
-
-    def test_generate_observations_validation(self):
-        """Test error raising for invalid inputs."""
-        with pytest.raises(ValueError, match="Scenario must be 1 or 2"):
-            generate_observations(1, 10, scenario=99)
-
-        with pytest.raises(ValueError, match="Invalid shock_pattern"):
-            generate_observations(1, 10, scenario=2, shock_pattern="invalid_pattern")
-
-
-class TestDataExtraction:
-    """Tests for environment data extraction functions."""
-
-    def test_get_voter_trajectory_data(self):
-        """Verify data retrieval for a specific voter.
-
-        `get_voter_trajectory_data` maps the requested preference dimension
-        to its HGF trajectory node.
-        """
-        # Mock Environment and Voter
-        env = MagicMock()
-        voter = MagicMock()
-        voter.id = 1
-        voter.trajectory = [
-            {"expected_mean": [0.0], "expected_precision": [1.0]},
-            {"expected_mean": [0.5], "expected_precision": [1.0]},
-        ]
-        voter.preferences = {"mean": [0.9, 0.8], "precision": [2.0, 3.0]}
-
-        env.voters = [voter]
-        env.preferences_idx = [0, 1]
-        # Mock input_data (shape: n_steps, n_preferences)
-        env.input_data = np.zeros((10, 5))
-
-        data = get_voter_trajectory_data(env, voter_id=1, pref_idx=1)
-
-        assert "expected_mean" in data
-        assert "observations" in data
-        assert data["title_suffix"] == "for Voter 1"
-        assert data["preference_params"] == (0.8, 3.0)
-        assert data["expected_mean"] == [0.5]
-
-    def test_extract_env_data_vectorized(self):
-        """Test extraction of complex nested structures into JAX arrays."""
-        # --- Setup Mock Environment ---
-        env = MagicMock()
-
-        # 1. Preferences Indices (e.g., 2 dimensions)
-        env.preferences_idx = [0, 1]
-
-        # 2. Candidates (2 candidates)
-        c1 = MagicMock()
-        c1.policy = {"mean": np.array([0.1, 0.2]), "precision": np.array([1, 1])}
-        c2 = MagicMock()
-        c2.policy = {"mean": np.array([0.8, 0.9]), "precision": np.array([1, 1])}
-        env.candidates = [c1, c2]
-
-        node_0 = {
-            "expected_mean": jnp.array([0.5, 0.5]),
-            "expected_precision": jnp.array([1.0, 1.0]),
-        }
-        node_1 = {
-            "expected_mean": jnp.array([0.6, 0.6]),
-            "expected_precision": jnp.array([1.0, 1.0]),
-        }
-
-        agent_prefs = {
-            "preferences": {
-                "mean": jnp.array([[0.0, 0.0], [1.0, 1.0]]),
-                "precision": jnp.array([[1.0, 1.0], [1.0, 1.0]]),
-            }
-        }
-
-        def get_item(index):
-            if index == 0:
-                return node_0
-            if index == 1:
-                return node_1
-            if index == -1:
-                return agent_prefs
-            raise IndexError("Unexpected index access")
-
-        env.last_attributes.__getitem__.side_effect = get_item
-
-        data = _extract_env_data_vectorized(env)
-
-        assert data["candidates"]["mean"].shape == (2, 2)
-        assert data["candidates"]["mean"][1, 0] == 0.8
-
-        assert data["beliefs"]["mean"].shape == (2, 2)
-
-        assert data["preferences"]["mean"].shape == (2, 2)
+    def test_vmap_generates_distinct_streams_from_split_keys(self):
+        """Independent keys can be batched into distinct observation streams."""
+        keys = jax.random.split(jax.random.key(42), 3)
+        observations = jax.vmap(
+            lambda key: generate_observations(n_steps=12, nodes=2, key=key, shock=True)
+        )(keys)
+        assert observations.shape == (3, 12, 2)
+        assert not jnp.array_equal(observations[0], observations[1])
+        assert jnp.all((observations >= 0) & (observations <= 1))

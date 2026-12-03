@@ -1,12 +1,12 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 
 
 @dataclass
 class Agent:
-    """An abstract class for all agents in the simulation.
+    """Base data class for standalone agents.
 
     This class provides the basic structure for any agent.
 
@@ -21,10 +21,7 @@ class Agent:
 
 @dataclass
 class Voter(Agent):
-    """Represents a voter agent in the simulation.
-
-    Voters have a set of preferences and a volatility level, which are used
-    to compute their voting decisions.
+    """Represents a voter agent.
 
     Attributes
     ----------
@@ -39,9 +36,9 @@ class Voter(Agent):
         The voter's perception of the election outcome, used for Theory of Mind,
         by default None.
     vote_round_1 :
-        The voter's choice in the first round of voting, by default None.
+        The voter's choice in the first round of voting, by default an empty list.
     vote_round_2 :
-        The voter's choice in the second round of voting, by default None.
+        The voter's choice in the second round of voting, by default an empty list.
     softmax_probs_1 :
         The softmax probabilities for the first round of voting.
     softmax_probs_2 :
@@ -55,32 +52,30 @@ class Voter(Agent):
     """
 
     # Initialization
-    preferences: Dict[str, Any]
+    preferences: dict[str, Any]
     tonic_volatility: float
 
     # Attribute for Theory of Mind
-    perceived_outcome: Optional[np.ndarray] = None
+    perceived_outcome: np.ndarray | None = None
 
-    # State attributes
-    vote_round_1: Optional[List[int]] = field(default_factory=list)
-    vote_round_2: Optional[List[int]] = field(default_factory=list)
-    softmax_probs_1: Optional[List[int]] = field(default_factory=list)
-    softmax_probs_2: Optional[List[int]] = field(default_factory=list)
-    dissatisfactions: Optional[List[int]] = field(default_factory=list)
-    trajectory: Optional[Any] = None
-    observation: Optional[Any] = None
+    vote_round_1: list[int] | None = field(default_factory=list)
+    vote_round_2: list[int] | None = field(default_factory=list)
+    softmax_probs_1: list[float] = field(default_factory=list)
+    softmax_probs_2: list[float] = field(default_factory=list)
+    dissatisfactions: list[float] = field(default_factory=list)
+    # Optional data on standalone records.
+    trajectory: Any | None = None
+    observation: Any | None = None
 
 
 @dataclass
 class Candidate(Agent):
     """Represents a candidate agent who can be elected.
 
-    Candidates have a policy platform that voters evaluate.
-
     Attributes
     ----------
     id :
-        The agent's unique identifier.
+        The agent's identifier.
     policy :
         The candidate's policy including 'mean' and
         'precision' vectors.
@@ -88,7 +83,7 @@ class Candidate(Agent):
         Counter for votes.
     """
 
-    policy: Dict[str, Any]
+    policy: dict[str, Any]
 
     # State attribute with a default value
     vote_count: int = 0

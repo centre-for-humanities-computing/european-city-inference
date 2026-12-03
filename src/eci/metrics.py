@@ -1,212 +1,181 @@
 import jax
 import jax.numpy as jnp
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-
-
-def _winner_satisfaction(candidate_scores: jax.Array, winner: int) -> jax.Array:
-    """Compute the winner satisfaction metric.
-
-    Parameters
-    ----------
-    candidate_scores : jax.Array
-        Per-agent score for each candidate.
-    winner : int
-        Index of the winning candidate.
-
-    Returns
-    -------
-    jax.Array
-        Sum of all agents' scores for the winning candidate.
-    """
-    return jnp.sum(candidate_scores[:, winner])
-
-
-def _vote_efficiency(candidate_scores: jax.Array, votes_matrix: jax.Array) -> jax.Array:
-    """Compute the vote efficiency metric.
-
-    Parameters
-    ----------
-    candidate_scores : jax.Array
-        Per-agent score for each candidate.
-    votes_matrix : jax.Array
-        Per-agent votes allocated to each candidate.
-
-    Returns
-    -------
-    jax.Array
-        Summed over agents of each agent's vote-weighted mean candidate
-        score (per agent: total weighted score divided by that agent's
-        total votes; agents who cast no votes contribute 0).
-    """
-    weighted_scores = votes_matrix * candidate_scores
-    sum_weighted_scores = jnp.sum(weighted_scores, axis=1)
-    total_votes = jnp.sum(votes_matrix, axis=1)
-
-    safe_vote_totals = jnp.where(total_votes == 0, 1.0, total_votes)
-    efficiency_per_agent = sum_weighted_scores / safe_vote_totals
-
-    return jnp.sum(efficiency_per_agent)
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
 
 def compute_metrics(
-    candidate_scores: jax.Array,
-    votes_matrix: jax.Array,
-    winner: int,
-) -> dict:
-    """Compute satisfaction and vote efficiency for one simulation.
+    candidate_utilities: jax.Array,
+    votes: int | jax.Array,
+    winner: int | jax.Array | None = None,
+) -> dict[str, jax.Array]:
+    """Compute aggregate utility scores, or the legacy two-argument metrics.
 
     Parameters
     ----------
-    candidate_scores : jax.Array
-        Per-agent score for each candidate.
-    votes_matrix : jax.Array
-        Per-agent votes allocated to each candidate.
-    winner : int
-        Index of the winning candidate.
+    candidate_utilities : jax.Array
+        Scores shaped (voters, candidates). In the legacy two-argument call,
+        these are probabilities and the second argument is the winner index.
+    votes : int or jax.Array
+        Vote allocations shaped (voters, candidates), or legacy winner index.
+    winner : int or jax.Array, optional
+        Winner index. Supply this for the aggregate utility interface.
 
     Returns
     -------
-    dict
-        Scalar ``winner_satisfaction`` and ``vote_efficiency`` values.
+    dict[str, jax.Array]
+        Winner satisfaction sums winner utilities over voters. Vote efficiency
+        sums each voter's allocation-weighted utility; abstentions contribute
+        zero. Negative scores and voted negative infinities retain their meaning.
+        The legacy call returns mean winner probability and its ratio to the
+        best mean candidate probability instead. Do not compare these scales.
     """
-    winner_satisfaction = _winner_satisfaction(candidate_scores, winner)
-    vote_efficiency = _vote_efficiency(candidate_scores, votes_matrix)
-
+    if winner is None:
+        mean_probabilities = jnp.mean(candidate_utilities, axis=0)
+        satisfaction = mean_probabilities[votes]
+        return {
+            "winner_satisfaction": satisfaction,
+            "vote_efficiency": satisfaction / jnp.max(mean_probabilities),
+        }
+    allocations = jnp.asarray(votes)
+    totals = allocations.sum(axis=1)
+    selected_utilities = jnp.where(allocations != 0, candidate_utilities, 0.0)
+    per_voter = (allocations * selected_utilities).sum(axis=1) / jnp.where(
+        totals > 0, totals, 1
+    )
     return {
-        "winner_satisfaction": winner_satisfaction,
-        "vote_efficiency": vote_efficiency,
+        "winner_satisfaction": candidate_utilities[:, winner].sum(),
+        "vote_efficiency": per_voter.sum(),
     }
 
 
-def _extract_votes_matrix(simulation_results, candidate_count):
-    """Extract one vote matrix per simulation, including legacy result shapes."""
-    simulation_ids = list(simulation_results)
-    first_result = simulation_results[simulation_ids[0]]
-    if "votes_matrix" in first_result:
-        return jnp.stack(
-            [
-                simulation_results[simulation_id]["votes_matrix"]
-                for simulation_id in simulation_ids
-            ]
-        )
-    # ---- legacy fallback ------------------------------------------------
-    if "qv_votes_matrix" in first_result:
-        return jnp.stack(
-            [
-                simulation_results[simulation_id]["qv_votes_matrix"]
-                for simulation_id in simulation_ids
-            ]
-        )
-    chosen_candidate_indices = jnp.stack(
-        [simulation_results[simulation_id]["votes"] for simulation_id in simulation_ids]
-    )
-    return jax.nn.one_hot(chosen_candidate_indices, num_classes=candidate_count)
-
-
-def _extract_candidate_scores(simulation_results):
-    """Extract candidate scores, preferring the legacy preference-gap field."""
-    simulation_ids = list(simulation_results)
-    first_result = simulation_results[simulation_ids[0]]
-    score_key = (
-        "pref_candidate_gap"
-        if "pref_candidate_gap" in first_result
-        else "candidate_utilities"
-    )
-    return jnp.stack(
-        [
-            simulation_results[simulation_id][score_key]
-            for simulation_id in simulation_ids
-        ]
-    )
-
-
-def batch_compute_metrics(sim_results):
-    """Compute per-simulation metrics across a batch of simulations.
+def batch_compute_metrics(simulation_results: dict) -> pd.DataFrame:
+    """Summarize batched voting arrays or a dictionary keyed by simulation ID.
 
     Parameters
     ----------
-    sim_results : dict
-        Maps simulation id to a result dict (vote matrix, ``winner``,
-        ``softmax`` and preference-gap keys) as returned by the voting rules.
+    simulation_results : dict
+        Results from Environment.simulate_batch, or individual result mappings.
+        Uses candidate_utilities, votes_matrix, and winner_index (legacy: winner).
 
     Returns
     -------
     pandas.DataFrame
-        One row per simulation with ``winner_satisfaction``,
-        ``vote_efficiency`` and a ``simulation_id`` column.
+        Utility metrics with simulation identifiers in their original order.
     """
-    simulation_ids = list(sim_results)
-    candidate_count = sim_results[simulation_ids[0]]["softmax"].shape[1]
-    candidate_scores = _extract_candidate_scores(sim_results)
-    votes_matrix = _extract_votes_matrix(sim_results, candidate_count)
-    winners = jnp.array(
-        [sim_results[simulation_id]["winner"] for simulation_id in simulation_ids],
-        dtype=int,
-    )
-    metrics = jax.vmap(compute_metrics, in_axes=(0, 0, 0))(
-        candidate_scores,
-        votes_matrix,
-        winners,
-    )
-    metrics_frame = pd.DataFrame(metrics)
-    metrics_frame["simulation_id"] = simulation_ids
-    return metrics_frame
+    columns = ["winner_satisfaction", "vote_efficiency", "simulation_id"]
+    if not simulation_results:
+        return pd.DataFrame(columns=columns)
+    if "candidate_utilities" in simulation_results:
+        results = simulation_results
+        winners = (
+            results["winner_index"] if "winner_index" in results else results["winner"]
+        )
+        metrics = jax.vmap(compute_metrics)(
+            results["candidate_utilities"], results["votes_matrix"], winners
+        )
+        return pd.DataFrame(
+            {
+                **{name: np.asarray(value) for name, value in metrics.items()},
+                "simulation_id": np.arange(len(winners)),
+            }
+        )[columns]
+    rows = []
+    for identifier, result in simulation_results.items():
+        metrics = compute_metrics(
+            result["candidate_utilities"],
+            result["votes_matrix"],
+            result.get("winner_index", result.get("winner")),
+        )
+        rows.append(
+            {
+                **{name: float(value) for name, value in metrics.items()},
+                "simulation_id": identifier,
+            }
+        )
+    return pd.DataFrame(rows, columns=columns)
 
 
-def winner_frequencies(winners, n_candidates):
-    """Empirical P(win) per candidate with the standard error over N sims.
+def plot_election_metrics(
+    metrics: dict[str, jax.Array],
+    softmax_probs: jax.Array,
+    winner: int | jax.Array,
+) -> tuple[Figure, Axes]:
+    """
+    Plot vote shares and mean preferences for each candidate.
 
     Parameters
     ----------
-    winners : array-like, shape (n_simulations,)
-        Winning candidate index for each simulation.
-    n_candidates : int
+    metrics : dict[str, jax.Array]
+        Election metrics, including vote_efficiency
+        and vote_share.
+    softmax_probs : jax.Array
+        Voting probabilities with shape (n_agents, n_candidates).
+    winner : int or jax.Array
+        Index of the elected candidate.
 
     Returns
     -------
-    frequencies : np.ndarray, shape (n_candidates,)
-        Empirical win frequency per candidate.
-    standard_errors : np.ndarray, shape (n_candidates,)
-        Standard error of each frequency, ``sqrt(p(1 - p) / N)`` (the
-        binomial-proportion SE over the N simulations — no bootstrap).
+    tuple[Figure, Axes]
+        Matplotlib figure and axes.
     """
-    winners = np.asarray(winners)
-    simulation_count = winners.shape[0]
-    counts = np.bincount(winners.astype(int), minlength=n_candidates)
-    frequencies = counts / simulation_count
-    standard_errors = np.sqrt(frequencies * (1.0 - frequencies) / simulation_count)
-    return frequencies, standard_errors
+    # Compute mean preferences and retrieve vote shares.
+    mean_preferences = np.asarray(softmax_probs).mean(axis=0)
+    vote_share = np.asarray(metrics["vote_share"])
 
+    # Identify elected and optimal candidates.
+    winner = int(winner)
+    optimal = int(np.argmax(mean_preferences))
 
-def uniform_baseline_test(winners, n_candidates):
-    """Chi-square goodness-of-fit of the winner distribution against uniform."""
-    from scipy.stats import chisquare
+    # Prepare plot.
+    x = np.arange(len(mean_preferences))
+    width = 0.35
 
-    counts = np.bincount(np.asarray(winners).astype(int), minlength=n_candidates)
-    expected = np.full(n_candidates, counts.sum() / n_candidates)
-    chi_square_statistic, p_value = chisquare(counts, f_exp=expected)
-    return float(chi_square_statistic), float(p_value)
+    fig, ax = plt.subplots(figsize=(9, 4))
 
+    # Plot vote shares and mean preferences.
+    ax.bar(
+        x - width / 2,
+        vote_share,
+        width,
+        color="steelblue",
+        label="Vote share",
+    )
 
-def winner_distribution_distance(winners_a, winners_b, n_candidates):
-    """Total-variation distance between two systems' winner distributions."""
-    frequencies_a = np.bincount(
-        np.asarray(winners_a).astype(int), minlength=n_candidates
-    ) / len(winners_a)
-    frequencies_b = np.bincount(
-        np.asarray(winners_b).astype(int), minlength=n_candidates
-    ) / len(winners_b)
-    return 0.5 * float(np.sum(np.abs(frequencies_a - frequencies_b)))
+    ax.bar(
+        x + width / 2,
+        mean_preferences,
+        width,
+        color="darkorange",
+        label="Mean preference",
+    )
 
+    # Highlight elected and optimal candidates.
+    labels = [
+        f"Candidate {i}"
+        + (" (winner)" if i == winner else "")
+        + (" (optimal)" if i == optimal else "")
+        for i in x
+    ]
 
-def winner_agreement(winners_a, winners_b):
-    """Fraction of simulations where both systems elect the **same** winner."""
-    winner_indices_a = np.asarray(winners_a).astype(int)
-    winner_indices_b = np.asarray(winners_b).astype(int)
-    if winner_indices_a.shape != winner_indices_b.shape:
-        raise ValueError(
-            "winner arrays must be aligned per-simulation "
-            f"(got shapes {winner_indices_a.shape} and {winner_indices_b.shape})"
-        )
-    return float(np.mean(winner_indices_a == winner_indices_b))
+    # Configure plot style.
+    ax.set(
+        title=f"Voting efficiency: {float(metrics['vote_efficiency']):.2%}",
+        xlabel="Candidates",
+        ylabel="Proportion",
+        xticks=x,
+        xticklabels=labels,
+        ylim=(0, 1),
+    )
+
+    ax.grid(axis="y", alpha=0.2)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+
+    ax.legend(frameon=False)
+    fig.tight_layout()
+
+    return fig, ax

@@ -57,6 +57,20 @@ class TestPlots:
         ax_list = np.atleast_1d(axes)
         assert "Dimension 0" in ax_list[0].get_title()
 
+    def test_preference_plot_includes_all_dimensions_or_requested_subset(self):
+        """Dimensions beyond the first two must not disappear silently."""
+        data = {
+            group: {"mean": np.zeros((2, 3)), "precision": np.ones((2, 3))}
+            for group in ("preferences", "candidates")
+        }
+        figure, axes = plot_preference(data)
+        assert len(axes) == 3
+        assert axes[2].get_title() == "Dimension 2"
+        plt.close(figure)
+        figure, axes = plot_preference(data, dimensions=[2, 0])
+        assert [axis.get_title() for axis in axes] == ["Dimension 2", "Dimension 0"]
+        plt.close(figure)
+
     def test_plot_vote_shares(self):
         """Verifie that plot_vote_shares handles the DataFrame correctly."""
         # Mock Data
