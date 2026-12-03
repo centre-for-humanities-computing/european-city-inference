@@ -24,7 +24,7 @@ make install
     ---
     notebook to explain how is define the decision making of agent, how work the voting system and the environment dynamics.
 
-    [:octicons-arrow-right-24: Start here](tutorials/tutorial_1_decision_making.ipynb)
+    [:octicons-arrow-right-24: Start here](tutorials/tutorial_1_decision_making.md)
 
 -   :material-function-variant:{ .lg .middle } **Algorithms**
 

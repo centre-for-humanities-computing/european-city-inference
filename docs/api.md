@@ -2,7 +2,7 @@
 
 Auto-generated reference for the public API of `eci`. See the
 [Algorithms](algorithms.md) page for the mathematical specification and the
-[Tutorials](tutorials/tutorial_1_decision_making.ipynb) for end-to-end examples.
+[Tutorials](tutorials/tutorial_1_decision_making.md) for end-to-end examples.
 
 ## Environment
 
