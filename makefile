@@ -28,3 +28,10 @@ tests:
 run-all-notebooks:
 	@echo "--- 📚 Running all notebooks ---"
 	cd notebooks/ && uv run python -m nbconvert *.ipynb --to notebook --execute --inplace
+
+# `docs/` exists as a directory, so the target must be phony.
+.PHONY: docs
+docs:
+	@echo "--- 📖 Building documentation ---"
+	uv run jupyter nbconvert --to markdown notebooks/tutorial_*.ipynb --output-dir docs/tutorials
+	uv run zensical build --clean

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 
 {% block content %}
-  {% if page.is_homepage %}
+  {#- Zensical does not define page.is_homepage; the homepage has an empty URL. -#}
+  {% if not page.url %}
   <section class="eci-hero">
     <div class="eci-hero__inner">
       <h1 class="eci-hero__title">European City Inference</h1>
