@@ -29,6 +29,13 @@ hide:
 
     *Planned*
 
+-   :material-family-tree:{ .lg .middle } **Cultural Evolution**
+
+    ---
+    How beliefs, norms and conventions spread and change as they pass between agents and across generations.
+
+    *Planned*
+
 </div>
 
 ## Install
