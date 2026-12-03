@@ -70,7 +70,7 @@ src/eci/
 └── plots/                   # belief / preference / voting plot helpers
 tests/                       # mirrors src/eci/ — one test file per module
 notebooks/                   # tutorials + experimental analyses
-docs/                        # mkdocs site source
+docs/                        # Zensical site source (`make docs` builds it into site/)
 scripts/                     # one-off CLI scripts
 ```
 

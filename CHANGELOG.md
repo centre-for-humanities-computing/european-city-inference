@@ -114,6 +114,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stale copies — single source of truth.
 
 ### Changed
+- Documentation site migrated from Material for MkDocs to
+  [Zensical](https://zensical.org): `mkdocs.yml` is replaced by
+  `zensical.toml`, and the new `make docs` target builds the site.
+  Tutorial notebooks are converted to Markdown with `nbconvert` at build
+  time (Zensical does not render `.ipynb`), and `documentation.yml`
+  deploys with `ghp-import` instead of `mkdocs gh-deploy`.
 - `ci.yml` no longer runs `mkdocs gh-deploy` (kept exclusively in
   `documentation.yml`); adds an explicit `mypy` step; bumps notebook
   execution timeout to 600 s/cell.

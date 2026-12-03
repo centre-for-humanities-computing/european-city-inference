@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
-{% block content %}
-  {% if page.is_homepage %}
-  <section class="eci-hero">
+{#- The hero block sits directly under the header, full width. -#}
+{% block hero %}
+  {#- Zensical does not define page.is_homepage; the homepage has an empty URL. -#}
+  {% if not page.url %}
+  <section class="eci-hero md-typeset">
     <div class="eci-hero__inner">
       <h1 class="eci-hero__title">European City Inference</h1>
       <p class="eci-hero__tagline">
@@ -18,5 +20,4 @@
     </div>
   </section>
   {% endif %}
-  {{ super() }}
 {% endblock %}

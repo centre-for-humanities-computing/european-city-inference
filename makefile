@@ -1,7 +1,7 @@
-.PHONY: install jupyterlab pre-commit pre-commit-update lint tests docs run-all-notebooks
+.PHONY: install jupyterlab pre-commit pre-commit-update lint tests run-all-notebooks
 
 install:
-	uv sync --locked --group docs
+	uv sync --locked
 
 jupyterlab:
 	uv run ipython kernel install --user --env VIRTUAL_ENV "$(CURDIR)/.venv" --name=european_cities
@@ -21,9 +21,6 @@ lint:
 tests:
 	uv run pytest tests
 
-docs:
-	uv run --group docs mkdocs build --strict
-
 run-all-notebooks:
 	uv run jupyter nbconvert notebooks/*.ipynb --to notebook --execute --output-dir=results/notebooks --ExecutePreprocessor.timeout=600
 
@@ -34,3 +31,10 @@ check:
 	uv run --locked ruff check .
 	uv run --locked mypy src/ --ignore-missing-imports --warn-unused-ignores
 	uv run --locked pytest tests
+
+# `docs/` exists as a directory, so the target must be phony.
+.PHONY: docs
+docs:
+	@echo "--- 📖 Building documentation ---"
+	uv run jupyter nbconvert --to markdown notebooks/tutorial_*.ipynb --output-dir docs/tutorials
+	uv run zensical build --clean
