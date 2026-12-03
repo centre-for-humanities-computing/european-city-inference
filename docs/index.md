@@ -4,28 +4,30 @@ hide:
   - toc
 ---
 
-Built with [JAX](https://docs.jax.dev/) for hardware-accelerated simulation, PySocialSim keeps how agents **learn** separate from how they **decide**, so the two can be combined freely.
-
-You can already study how agents with the same beliefs behave under different decision rules. Varying how agents update their beliefs while keeping their decision rule fixed is planned: today agents learn with a hierarchical Gaussian filter. Planned support for communication will let agents exchange signals and develop shared conventions.
-
 ## Modules
 
 <div class="grid cards" markdown>
 
--   :material-vote:{ .lg .middle } **ECI · Elections**
+-   :material-vote:{ .lg .middle } **Elections**
 
     ---
-    European City Inference: voters with hierarchical Bayesian beliefs choose between candidates under plurality, quadratic, Borda or majority-judgment voting.
+    Elections: Simulate elections with different voting system, decision making models and inference models.
 
     [:octicons-arrow-right-24: Start with the tutorials](tutorials/tutorial_1_decision_making.md)
 
--   :material-forum-outline:{ .lg .middle } **Communication**
+-   :material-forum-outline:{ .lg .middle } **Communication Games**
 
     ---
     Agents that exchange signals and develop shared conventions.
 
     *Planned*
 
+-   :material-forum-outline:{ .lg .middle } **Cultural Evolution**
+
+    ---
+    Agents that exchange signals and develop shared conventions.
+
+    *Planned*
 </div>
 
 ## Install
