@@ -4,7 +4,7 @@ hide:
   - toc
 ---
 
-**European City Inference (ECI)** is an agent based library that simulates how agent **update their beliefs** and **votes**.
+**European City Inference (ECI)** is an agent-based library that simulates how voters **update their beliefs** and **vote**.
 
 ## Install
 
@@ -15,6 +15,7 @@ git clone https://github.com/centre-for-humanities-computing/european-city-infer
 cd european-city-inference
 make install
 ```
+
 ## Explore
 
 <div class="grid cards" markdown>
@@ -22,7 +23,7 @@ make install
 -   :material-school:{ .lg .middle } **Tutorials**
 
     ---
-    notebook to explain how is define the decision making of agent, how work the voting system and the environment dynamics.
+    Notebooks that walk through agent decision making, the voting systems and the environment dynamics.
 
     [:octicons-arrow-right-24: Start here](tutorials/tutorial_1_decision_making.md)
 
@@ -43,6 +44,7 @@ make install
 -   :material-book-open-page-variant:{ .lg .middle } **Glossary**
 
     ---
+    The terms used across the library, in plain words.
 
     [:octicons-arrow-right-24: Definitions](glossary.md)
 

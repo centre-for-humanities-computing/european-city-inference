@@ -2,16 +2,21 @@
    ECI — UI overrides for the Zensical "modern" theme
    ===================================================================== */
 
-/* ---- Brand colour ---- */
+/* ---- Brand colours, sampled from the home banner ---- */
 :root {
-  --md-primary-fg-color:        #3b5bdb;
-  --md-primary-fg-color--light: #5c7cfa;
-  --md-primary-fg-color--dark:  #364fc7;
-  --md-accent-fg-color:         #f59f00;
-  --md-accent-fg-color--transparent: #f59f001a;
+  --eci-ink:        #3b5372;   /* figures and ballot box */
+  --eci-sky:        #6682a4;
+  --eci-terracotta: #b0532c;
+  --md-primary-fg-color:        #3f5f86;
+  --md-primary-fg-color--light: #6682a4;
+  --md-primary-fg-color--dark:  #3b5372;
+  --md-accent-fg-color:         #b0532c;
+  --md-accent-fg-color--transparent: #b0532c1a;
 }
 [data-md-color-scheme="slate"] {
-  --md-primary-fg-color: #5c7cfa;
+  --md-primary-fg-color: #9db8d9;
+  --md-accent-fg-color:  #e08a63;
+  --md-accent-fg-color--transparent: #e08a631a;
   --md-default-bg-color: #0f1117;   /* deeper, more modern dark background */
 }
 
@@ -51,7 +56,7 @@
   padding: 4.5rem 1rem 4rem;
   text-align: center;
   color: #fff;
-  background: #4f7199 url("../assets/eci-banner-ridgeline.png") center bottom / cover no-repeat;
+  background: var(--eci-sky) url("../assets/eci-banner-ridgeline.png") center bottom / cover no-repeat;
 }
 .eci-hero__inner { max-width: 46rem; margin: 0 auto; }
 /* The hero already shows the title: hide the page's own generated <h1>. */
@@ -83,11 +88,11 @@ body:has(.eci-hero) .md-content__inner > h1 { display: none; }
 }
 .eci-hero .md-button:hover {
   background: #fff;
-  color: var(--md-primary-fg-color);
+  color: var(--eci-ink);
   border-color: #fff;
 }
 .eci-hero .md-button--primary {
   background: #fff;
-  color: var(--md-primary-fg-color);
+  color: var(--eci-ink);
 }
 .eci-hero .md-button--primary:hover { background: rgba(255, 255, 255, 0.85); }
