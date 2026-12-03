@@ -51,7 +51,7 @@
   padding: 4.5rem 1rem 4rem;
   text-align: center;
   color: #fff;
-  background: linear-gradient(135deg, #364fc7 0%, #4263eb 45%, #7048e8 100%);
+  background: #4f7199 url("../assets/eci-banner-ridgeline.png") center bottom / cover no-repeat;
 }
 .eci-hero__inner { max-width: 46rem; margin: 0 auto; }
 /* The hero already shows the title: hide the page's own generated <h1>. */
