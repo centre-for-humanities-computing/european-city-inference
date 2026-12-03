@@ -1,10 +1,10 @@
 [project]
-site_name = "PySocialSim"
+site_name = "PyCoDM"
 site_url = "https://centre-for-humanities-computing.github.io/european-city-inference/"
 repo_url = "https://github.com/centre-for-humanities-computing/european-city-inference"
 repo_name = "centre-for-humanities-computing/european-city-inference"
 edit_uri = "edit/main/docs/"
-site_description = "A Python framework for simulating societies and studying how collective behavior emerges from interactions between agents"
+site_description = "A Python framework for studying how inference, learning, and communication shape collective behavior across tasks such as voting, brainstorming, and referential games"
 site_author = "Sylvain Estebe"
 
 extra_css = ["stylesheets/extra.css"]
@@ -23,7 +23,7 @@ exclude_docs = """
 # further modules can sit beside it.
 nav = [
   { "Home" = "index.md" },
-  { "ECI · Elections" = [
+  { "Voting" = [
     { "Tutorials" = [
       { "Decision Making" = "tutorials/tutorial_1_decision_making.md" },
       { "Voting Systems" = "tutorials/tutorial_2_voting_system.md" },
